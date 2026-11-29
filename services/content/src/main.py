@@ -55,6 +55,7 @@ app = FastAPI(
         API для клиентов онлайн-кинотеатра. Предоставляет возможность поиска
         фильмов, жанров, сценаристов, режисеров, актеров и др. персонала
     """,
+    root_path="/content",
     openapi_tags=tags_metadata,
     version="1.0.0",
     docs_url="/api/openapi",
