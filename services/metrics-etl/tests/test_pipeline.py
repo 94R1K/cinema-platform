@@ -1,0 +1,168 @@
+"""Проверки преобразования событий и порядка подтверждения Kafka."""
+
+import json
+from collections.abc import Coroutine, Sequence
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from core.contracts import EventSinkABC, EventSourceABC, SinkError
+from core.events import TOPIC_MODELS
+from core.models import EventRecord, MetricTable
+from services.pipeline import MetricsETL
+from services.transformer import MetricEventTransformer
+
+VISITOR_ID = str(uuid4())
+SESSION_ID = str(uuid4())
+FILM_ID = str(uuid4())
+
+
+def make_record(topic: str, details: dict[str, Any]) -> EventRecord:
+    """Создать сообщение с общими полями формата API метрик."""
+    event_type = topic.removeprefix("metrics.")
+    payload = {
+        "event_id": str(uuid4()),
+        "event_type": event_type,
+        "visitor_id": VISITOR_ID,
+        "session_id": SESSION_ID,
+        "occurred_at": "2026-11-28T14:30:00Z",
+        **details,
+    }
+    return EventRecord(topic, 0, 10, json.dumps(payload).encode())
+
+
+def finish(coroutine: Coroutine[Any, Any, Any]) -> Any:
+    """Завершить корутину с немедленными тестовыми зависимостями."""
+    with pytest.raises(StopIteration) as result:
+        coroutine.send(None)
+    return result.value.value
+
+
+@pytest.mark.parametrize(
+    ("topic", "table", "details"),
+    [
+        (
+            "metrics.click",
+            MetricTable.CLICKS,
+            {"element_type": "film", "element_id": FILM_ID, "page_path": "/films"},
+        ),
+        (
+            "metrics.page_view",
+            MetricTable.PAGE_VIEWS,
+            {"page_path": "/films", "duration_ms": 4500},
+        ),
+        (
+            "metrics.quality_change",
+            MetricTable.QUALITY_CHANGES,
+            {
+                "film_id": FILM_ID,
+                "previous_quality": "720p",
+                "new_quality": "1080p",
+                "position_ms": 1000,
+            },
+        ),
+        (
+            "metrics.video_completed",
+            MetricTable.VIDEO_COMPLETIONS,
+            {"film_id": FILM_ID, "watch_duration_ms": 80000},
+        ),
+        (
+            "metrics.search_filter",
+            MetricTable.SEARCH_FILTERS,
+            {"filters": {"genre_ids": [str(uuid4())], "rating_gte": 7}},
+        ),
+    ],
+)
+def test_all_event_types_transform(
+    topic: str, table: MetricTable, details: dict[str, Any]
+) -> None:
+    """Все топики дают строки своих таблиц без поля авторизованного пользователя."""
+    row = MetricEventTransformer().transform(make_record(topic, details))
+    assert row is not None
+    assert row.table == table
+    assert row.data["visitor_id"] == VISITOR_ID
+    assert row.data["occurred_at"] == "2026-11-28 14:30:00.000"
+    assert "user_id" not in row.data
+    assert "event_type" not in row.data
+    if table == MetricTable.SEARCH_FILTERS:
+        assert row.data["rating_gte"] == 7
+        assert "filters" not in row.data
+
+
+def test_mismatched_event_type_is_skipped() -> None:
+    """Несоответствие топика и типа сообщения не попадает в ClickHouse."""
+    record = make_record(
+        "metrics.click",
+        {"event_type": "page_view", "page_path": "/films", "duration_ms": 1},
+    )
+    assert MetricEventTransformer().transform(record) is None
+
+
+class FakeSource(EventSourceABC):
+    """Источник, записывающий порядок подтверждений."""
+
+    def __init__(self, trace: list[str]) -> None:
+        self.trace = trace
+
+    async def start(self) -> None:
+        """Имитировать подключение."""
+
+    async def stop(self) -> None:
+        """Имитировать закрытие."""
+
+    async def read_batch(self) -> list[EventRecord]:
+        """Вернуть пустую пачку для выполнения контракта."""
+        return []
+
+    async def commit(self) -> None:
+        """Отметить подтверждение смещений."""
+        self.trace.append("commit")
+
+
+class FakeSink(EventSinkABC):
+    """Хранилище, отмечающее запись или имитирующее отказ."""
+
+    def __init__(self, trace: list[str], fail: bool = False) -> None:
+        self.trace = trace
+        self.fail = fail
+
+    async def write(self, table: MetricTable, rows: Sequence[dict[str, Any]]) -> None:
+        """Сохранить порядок операций для проверки."""
+        self.trace.append(f"write:{table.value}:{len(rows)}")
+        if self.fail:
+            raise SinkError("ClickHouse unavailable")
+
+
+def test_commit_follows_successful_write() -> None:
+    """Смещение подтверждается после записи, включая несколько топиков."""
+    trace: list[str] = []
+    source = FakeSource(trace)
+    sink = FakeSink(trace)
+    pipeline = MetricsETL(source, MetricEventTransformer(), sink, 2)
+    records = [
+        make_record(
+            "metrics.click",
+            {"element_type": "film", "element_id": FILM_ID, "page_path": "/films"},
+        ),
+        make_record("metrics.page_view", {"page_path": "/films", "duration_ms": 1}),
+    ]
+    finish(pipeline.process_batch(records))
+    assert trace == ["write:clicks:1", "write:page_views:1", "commit"]
+
+
+def test_failed_write_does_not_commit() -> None:
+    """Отказ ClickHouse сохраняет смещения Kafka неподтверждёнными."""
+    trace: list[str] = []
+    pipeline = MetricsETL(
+        FakeSource(trace), MetricEventTransformer(), FakeSink(trace, fail=True), 2
+    )
+    record = make_record("metrics.page_view", {"page_path": "/films", "duration_ms": 1})
+    with pytest.raises(SinkError):
+        finish(pipeline.process_batch([record]))
+    assert trace == ["write:page_views:1"]
+
+
+def test_topics_cover_all_tables() -> None:
+    """Каждому виду метрики соответствует ровно одна таблица."""
+    assert {table for _, table in TOPIC_MODELS.values()} == set(MetricTable)
