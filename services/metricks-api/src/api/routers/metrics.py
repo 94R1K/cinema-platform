@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 
-from api.dependencies import get_metric_service
+from api.dependencies import UserDependency, get_metric_service
 from core.events import (
     ClickEvent,
     PageViewEvent,
@@ -30,7 +30,9 @@ class EventAccepted(BaseModel):
     "/clicks", response_model=EventAccepted, status_code=status.HTTP_202_ACCEPTED
 )
 async def record_click(
-    event: ClickEvent, service: MetricServiceDependency
+    event: ClickEvent,
+    service: MetricServiceDependency,
+    user: UserDependency,
 ) -> EventAccepted:
     """Записать клик по элементу интерфейса."""
     await service.record(event)
@@ -41,7 +43,9 @@ async def record_click(
     "/page-views", response_model=EventAccepted, status_code=status.HTTP_202_ACCEPTED
 )
 async def record_page_view(
-    event: PageViewEvent, service: MetricServiceDependency
+    event: PageViewEvent,
+    service: MetricServiceDependency,
+    user: UserDependency,
 ) -> EventAccepted:
     """Записать просмотр страницы и время пребывания."""
     await service.record(event)
@@ -54,7 +58,9 @@ async def record_page_view(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def record_quality_change(
-    event: QualityChangeEvent, service: MetricServiceDependency
+    event: QualityChangeEvent,
+    service: MetricServiceDependency,
+    user: UserDependency,
 ) -> EventAccepted:
     """Записать смену качества видео."""
     await service.record(event)
@@ -67,7 +73,9 @@ async def record_quality_change(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def record_video_completion(
-    event: VideoCompletedEvent, service: MetricServiceDependency
+    event: VideoCompletedEvent,
+    service: MetricServiceDependency,
+    user: UserDependency,
 ) -> EventAccepted:
     """Записать завершение просмотра видео."""
     await service.record(event)
@@ -80,7 +88,9 @@ async def record_video_completion(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def record_search_filter(
-    event: SearchFilterEvent, service: MetricServiceDependency
+    event: SearchFilterEvent,
+    service: MetricServiceDependency,
+    user: UserDependency,
 ) -> EventAccepted:
     """Записать применение фильтров поиска."""
     await service.record(event)

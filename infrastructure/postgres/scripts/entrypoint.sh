@@ -57,6 +57,21 @@ echo "Начинаем подготовку PostgreSQL..."
 
 bash /scripts/provision.sh
 
+DB_NAME="${DB_NAME:-admin_panel}" # Укажите вашу базу, если она не в переменной
+DB_USER="${DB_USER:-postgres}"
+
+# Записываем результат в переменную (получаем просто число)
+ROW_COUNT=$(psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -tAc "SELECT count(*) FROM content.film_work;")
+
+if [ "$ROW_COUNT" -eq "0" ]; then
+    echo "Таблица пуста. Заливаем данные из seed.sql..."
+    # Запускаем ваш файл с данными (в котором нет никаких \if, только чистый COPY)
+    psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -f /scripts/seed.sql
+    echo "Данные успешно залиты."
+else
+    echo "Данные уже есть в базе (строк: $ROW_COUNT). Пропускаем заливку."
+fi
+
 # Помечаем успешное завершение подготовки.
 touch "$READY_FILE"
 
