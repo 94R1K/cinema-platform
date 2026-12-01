@@ -30,6 +30,10 @@ COPY --from=builder /opt/venv /opt/venv
 
 COPY src/ ./
 
+RUN chmod +x /src/start.sh
+
+ENTRYPOINT ["/src/start.sh"]
+
 EXPOSE 8000
 
 
