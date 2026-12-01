@@ -30,8 +30,9 @@ COPY --from=builder /opt/venv /opt/venv
 
 COPY src/ ./
 
-# Invoke through /bin/sh because compose.local.yaml bind-mounts src/
-# over this directory and the host file may not have its executable bit.
+# Запускаем скрипт через /bin/sh, поскольку compose.local.yaml монтирует
+# исходники в эту директорию, а у локального файла может отсутствовать
+# право на выполнение.
 ENTRYPOINT ["/bin/sh", "/src/start.sh"]
 
 EXPOSE 8000
