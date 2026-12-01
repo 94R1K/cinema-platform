@@ -4,17 +4,17 @@ set -Eeuo pipefail
 
 READY_FILE=/tmp/postgres-provisioned
 
-# Remove the marker on every container start. Healthcheck stays failing
-# until PostgreSQL and all service databases/roles are ready.
+# Удаляем маркер при каждом запуске контейнера. До завершения подготовки
+# PostgreSQL и создания баз данных и ролей healthcheck должен завершаться с ошибкой.
 rm -f "$READY_FILE"
 
-# Run the official PostgreSQL entrypoint in the background. It performs
-# the standard PostgreSQL initialization and starts the server.
+# Запускаем официальный entrypoint PostgreSQL в фоновом режиме.
+# Он выполняет стандартную инициализацию PostgreSQL и запускает сервер.
 /usr/local/bin/docker-entrypoint.sh "$@" &
 
 postgres_pid=$!
 
-# Stop PostgreSQL when this wrapper exits.
+# Останавливаем PostgreSQL при завершении этого скрипта.
 stop_postgres() {
     if [[ -n "${postgres_pid:-}" ]]; then
         kill -TERM "$postgres_pid" 2>/dev/null || true
@@ -26,7 +26,7 @@ trap stop_postgres EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-# Wait until PostgreSQL accepts local TCP connections.
+# Ожидаем, пока PostgreSQL начнет принимать TCP-подключения.
 startup_timeout="${POSTGRES_STARTUP_TIMEOUT:-120}"
 ready=0
 
@@ -50,16 +50,17 @@ if [[ "$ready" -ne 1 ]]; then
     exit 1
 fi
 
-# PostgreSQL bootstrap creates only service databases and login roles.
-# Schemas, tables, indexes and application data belong to the services.
+# На этапе начальной настройки PostgreSQL создаются только базы данных
+# и роли сервисов. Схемы, таблицы, индексы и прикладные данные создают сервисы.
 echo "Начинаем подготовку баз данных и пользователей..."
 bash /scripts/provision.sh
 
-# Mark PostgreSQL healthy only after database-level provisioning succeeds.
+# Помечаем PostgreSQL как готовый только после успешного создания
+# всех баз данных и пользователей.
 touch "$READY_FILE"
 echo "Базы данных и пользователи успешно подготовлены"
 
-# Keep the wrapper alive while PostgreSQL is running.
+# Ожидаем завершения основного процесса PostgreSQL.
 if wait "$postgres_pid"; then
     status=0
 else
