@@ -4,17 +4,17 @@ set -Eeuo pipefail
 
 READY_FILE=/tmp/postgres-provisioned
 
-# Удаляем маркер при каждом запуске контейнера.
+# Удаляем маркер при каждом запуске контейнера. До завершения подготовки
+# PostgreSQL и создания баз данных и ролей healthcheck должен завершаться с ошибкой.
 rm -f "$READY_FILE"
 
-# Запускаем оригинальный entrypoint PostgreSQL в фоне.
-# Он выполнит стандартную инициализацию и запустит PostgreSQL.
+# Запускаем официальный entrypoint PostgreSQL в фоновом режиме.
+# Он выполняет стандартную инициализацию PostgreSQL и запускает сервер.
 /usr/local/bin/docker-entrypoint.sh "$@" &
 
 postgres_pid=$!
 
-
-# Корректно останавливаем PostgreSQL при завершении wrapper.
+# Останавливаем PostgreSQL при завершении этого скрипта.
 stop_postgres() {
     if [[ -n "${postgres_pid:-}" ]]; then
         kill -TERM "$postgres_pid" 2>/dev/null || true
@@ -26,8 +26,7 @@ trap stop_postgres EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-
-# Ожидаем готовности PostgreSQL принимать TCP-соединения.
+# Ожидаем, пока PostgreSQL начнет принимать TCP-подключения.
 startup_timeout="${POSTGRES_STARTUP_TIMEOUT:-120}"
 ready=0
 
@@ -51,32 +50,15 @@ if [[ "$ready" -ne 1 ]]; then
     exit 1
 fi
 
-
-# Выполняем подготовку баз данных и пользователей.
-echo "Начинаем подготовку PostgreSQL..."
-
+# На этапе начальной настройки PostgreSQL создаются только базы данных
+# и роли сервисов. Схемы, таблицы, индексы и прикладные данные создают сервисы.
+echo "Начинаем подготовку баз данных и пользователей..."
 bash /scripts/provision.sh
 
-DB_NAME="${DB_NAME:-admin_panel}" # Укажите вашу базу, если она не в переменной
-DB_USER="${DB_USER:-postgres}"
-
-# Записываем результат в переменную (получаем просто число)
-ROW_COUNT=$(psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -tAc "SELECT count(*) FROM content.film_work;")
-
-if [ "$ROW_COUNT" -eq "0" ]; then
-    echo "Таблица пуста. Заливаем данные из seed.sql..."
-    # Запускаем ваш файл с данными (в котором нет никаких \if, только чистый COPY)
-    psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -f /scripts/seed.sql
-    echo "Данные успешно залиты."
-else
-    echo "Данные уже есть в базе (строк: $ROW_COUNT). Пропускаем заливку."
-fi
-
-# Помечаем успешное завершение подготовки.
+# Помечаем PostgreSQL как готовый только после успешного создания
+# всех баз данных и пользователей.
 touch "$READY_FILE"
-
-echo "Подготовка PostgreSQL успешно завершена"
-
+echo "Базы данных и пользователи успешно подготовлены"
 
 # Ожидаем завершения основного процесса PostgreSQL.
 if wait "$postgres_pid"; then
