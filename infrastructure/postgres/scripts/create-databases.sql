@@ -1,12 +1,12 @@
--- PostgreSQL bootstrap is intentionally limited to database-level
--- resources. Service-owned schemas and tables are created by each
--- service's migration system (Alembic or Django).
+-- Начальная настройка PostgreSQL отвечает только за создание баз данных
+-- и ролей. Схемы и таблицы создает соответствующий сервис с помощью
+-- собственной системы миграций (Alembic или Django).
 
 \getenv db_name DB_NAME
 \getenv db_user DB_USER
 \getenv db_password DB_PASSWORD
 
--- Create the service role if it does not exist.
+-- Создаем роль сервиса, если она еще не существует.
 SELECT format(
     'CREATE ROLE %I WITH LOGIN PASSWORD %L',
     :'db_user',
@@ -19,7 +19,7 @@ WHERE NOT EXISTS (
 )
 \gexec
 
--- Create the service database if it does not exist.
+-- Создаем базу данных сервиса, если она еще не существует.
 SELECT format(
     'CREATE DATABASE %I OWNER %I',
     :'db_name',
@@ -32,7 +32,7 @@ WHERE NOT EXISTS (
 )
 \gexec
 
--- Keep ownership and database-level access explicit.
+-- Явно назначаем владельца базы и настраиваем права доступа.
 SELECT format(
     'ALTER DATABASE %I OWNER TO %I',
     :'db_name',
