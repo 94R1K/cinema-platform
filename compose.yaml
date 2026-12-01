@@ -28,6 +28,19 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  content-seed:
+    image: postgres:18.6-trixie
+    env_file:
+      - ./infrastructure/postgres/.env
+    volumes:
+      - ./infrastructure/postgres/dumps/content-data.sql:/dumps/content-data.sql:ro
+      - ./infrastructure/postgres/scripts/seed-content.sh:/scripts/seed-content.sh:ro
+    entrypoint: ["/bin/bash", "/scripts/seed-content.sh"]
+    depends_on:
+      content:
+        condition: service_healthy
+    restart: "no"
+
   admin-panel:
     build:
       context: ./services/admin-panel
@@ -44,6 +57,8 @@ services:
         condition: service_healthy
       content:
         condition: service_healthy
+      content-seed:
+        condition: service_completed_successfully
     restart: "unless-stopped"
 
   etl:
@@ -54,6 +69,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      content-seed:
+        condition: service_completed_successfully
       elasticsearch:
         condition: service_healthy
       redis:
