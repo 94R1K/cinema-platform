@@ -30,9 +30,9 @@ COPY --from=builder /opt/venv /opt/venv
 
 COPY src/ ./
 
-RUN chmod +x /src/start.sh
-
-ENTRYPOINT ["/src/start.sh"]
+# Invoke through /bin/sh because compose.local.yaml bind-mounts src/
+# over this directory and the host file may not have its executable bit.
+ENTRYPOINT ["/bin/sh", "/src/start.sh"]
 
 EXPOSE 8000
 
