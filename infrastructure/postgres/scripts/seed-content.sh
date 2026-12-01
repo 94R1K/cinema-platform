@@ -17,26 +17,26 @@ psql_args=(
     --set=ON_ERROR_STOP=1
 )
 
-# Проверяем состояние всех таблиц перед загрузкой.
-# Дамп загружается только в полностью пустые таблицы.
-# Частично заполненную базу не изменяем, а считаем ошибочным состоянием.
+# Сверяем количество записей с исходным дампом.
+# Загружаем данные только в пустые таблицы, повторную загрузку пропускаем.
+# Если данные отличаются от дампа, останавливаем запуск, не изменяя базу.
 table_state="$(psql "${psql_args[@]}" --tuples-only --no-align --command="
     SELECT CASE
-        WHEN NOT EXISTS (SELECT 1 FROM content.film_work)
-         AND NOT EXISTS (SELECT 1 FROM content.genre)
-         AND NOT EXISTS (SELECT 1 FROM content.genre_film_work)
-         AND NOT EXISTS (SELECT 1 FROM content.person)
-         AND NOT EXISTS (SELECT 1 FROM content.person_film_work)
+        WHEN (SELECT count(*) FROM content.film_work) = 0
+         AND (SELECT count(*) FROM content.genre) = 0
+         AND (SELECT count(*) FROM content.genre_film_work) = 0
+         AND (SELECT count(*) FROM content.person) = 0
+         AND (SELECT count(*) FROM content.person_film_work) = 0
         THEN 'empty'
 
-        WHEN EXISTS (SELECT 1 FROM content.film_work)
-         AND EXISTS (SELECT 1 FROM content.genre)
-         AND EXISTS (SELECT 1 FROM content.genre_film_work)
-         AND EXISTS (SELECT 1 FROM content.person)
-         AND EXISTS (SELECT 1 FROM content.person_film_work)
-        THEN 'populated'
+        WHEN (SELECT count(*) FROM content.film_work) = 999
+         AND (SELECT count(*) FROM content.genre) = 26
+         AND (SELECT count(*) FROM content.genre_film_work) = 2231
+         AND (SELECT count(*) FROM content.person) = 4166
+         AND (SELECT count(*) FROM content.person_film_work) = 5783
+        THEN 'seeded'
 
-        ELSE 'partial'
+        ELSE 'unexpected'
     END;
 ")"
 
@@ -48,12 +48,12 @@ case "$table_state" in
             --file=/dumps/content-data.sql
         echo "Начальные данные схемы content успешно загружены."
         ;;
-    populated)
-        echo "В таблицах схемы content уже есть данные. Загрузка пропущена."
+    seeded)
+        echo "В базе уже есть полный набор начальных данных. Загрузка пропущена."
         ;;
-    partial)
-        echo "Ошибка: таблицы схемы content заполнены частично." >&2
-        echo "Автоматическая загрузка остановлена, чтобы не смешивать данные." >&2
+    unexpected)
+        echo "Ошибка: содержимое таблиц схемы content не соответствует ожидаемому состоянию." >&2
+        echo "Проверьте данные вручную. Автоматическая загрузка остановлена." >&2
         exit 1
         ;;
     *)
