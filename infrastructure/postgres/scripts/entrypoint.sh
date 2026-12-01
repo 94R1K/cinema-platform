@@ -4,17 +4,17 @@ set -Eeuo pipefail
 
 READY_FILE=/tmp/postgres-provisioned
 
-# Удаляем маркер при каждом запуске контейнера.
+# Remove the marker on every container start. Healthcheck stays failing
+# until PostgreSQL and all service databases/roles are ready.
 rm -f "$READY_FILE"
 
-# Запускаем оригинальный entrypoint PostgreSQL в фоне.
-# Он выполнит стандартную инициализацию и запустит PostgreSQL.
+# Run the official PostgreSQL entrypoint in the background. It performs
+# the standard PostgreSQL initialization and starts the server.
 /usr/local/bin/docker-entrypoint.sh "$@" &
 
 postgres_pid=$!
 
-
-# Корректно останавливаем PostgreSQL при завершении wrapper.
+# Stop PostgreSQL when this wrapper exits.
 stop_postgres() {
     if [[ -n "${postgres_pid:-}" ]]; then
         kill -TERM "$postgres_pid" 2>/dev/null || true
@@ -26,8 +26,7 @@ trap stop_postgres EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-
-# Ожидаем готовности PostgreSQL принимать TCP-соединения.
+# Wait until PostgreSQL accepts local TCP connections.
 startup_timeout="${POSTGRES_STARTUP_TIMEOUT:-120}"
 ready=0
 
@@ -51,34 +50,16 @@ if [[ "$ready" -ne 1 ]]; then
     exit 1
 fi
 
-
-# Выполняем подготовку баз данных и пользователей.
-echo "Начинаем подготовку PostgreSQL..."
-
+# PostgreSQL bootstrap creates only service databases and login roles.
+# Schemas, tables, indexes and application data belong to the services.
+echo "Начинаем подготовку баз данных и пользователей..."
 bash /scripts/provision.sh
 
-DB_NAME="${DB_NAME:-admin_panel}" # Укажите вашу базу, если она не в переменной
-DB_USER="${DB_USER:-postgres}"
-
-# Записываем результат в переменную (получаем просто число)
-ROW_COUNT=$(psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -tAc "SELECT count(*) FROM content.film_work;")
-
-if [ "$ROW_COUNT" -eq "0" ]; then
-    echo "Таблица пуста. Заливаем данные из seed.sql..."
-    # Запускаем ваш файл с данными (в котором нет никаких \if, только чистый COPY)
-    psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -f /scripts/seed.sql
-    echo "Данные успешно залиты."
-else
-    echo "Данные уже есть в базе (строк: $ROW_COUNT). Пропускаем заливку."
-fi
-
-# Помечаем успешное завершение подготовки.
+# Mark PostgreSQL healthy only after database-level provisioning succeeds.
 touch "$READY_FILE"
+echo "Базы данных и пользователи успешно подготовлены"
 
-echo "Подготовка PostgreSQL успешно завершена"
-
-
-# Ожидаем завершения основного процесса PostgreSQL.
+# Keep the wrapper alive while PostgreSQL is running.
 if wait "$postgres_pid"; then
     status=0
 else
