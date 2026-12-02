@@ -1,0 +1,2 @@
+engine,readers,writers,duration_seconds,inserted_rows,insert_rows_per_second,write_batches,write_errors,read_queries,read_errors,read_avg_ms,read_p95_ms,read_max_ms
+clickhouse,4,2,301.849,11630000,38529.15,1163,0,1270,0,949.14,1953.647,4822.874

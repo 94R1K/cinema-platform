@@ -1,0 +1,5 @@
+engine,query,runs,avg_ms,median_ms,p95_ms,min_ms,max_ms
+vertica,Q1_daily,10,65.76,66.118,84.237,54.462,84.237
+vertica,Q2_top_films,10,137.721,138.657,162.867,115.278,162.867
+vertica,Q3_country_device,10,183.987,178.921,213.111,174.939,213.111
+vertica,Q4_daily_unique_users,10,751.795,635.177,1856.548,600.134,1856.548
