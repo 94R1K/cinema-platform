@@ -1,0 +1,2 @@
+engine,readers,writers,duration_seconds,inserted_rows,insert_rows_per_second,write_batches,write_errors,read_queries,read_errors,read_avg_ms,read_p95_ms,read_max_ms
+vertica,4,2,304.403,3160000,10380.96,316,0,554,0,2195.643,6399.69,11152.473

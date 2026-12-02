@@ -1,0 +1,5 @@
+engine,query,runs,avg_ms,median_ms,p95_ms,min_ms,max_ms
+clickhouse,Q1_daily,10,39.493,27.667,112.554,26.318,112.554
+clickhouse,Q2_top_films,10,33.735,31.956,39.455,30.276,39.455
+clickhouse,Q3_country_device,10,120.981,116.555,155.497,103.571,155.497
+clickhouse,Q4_daily_unique_users,10,96.916,97.263,151.266,63.194,151.266
