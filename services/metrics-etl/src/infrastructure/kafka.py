@@ -1,9 +1,16 @@
-"""Чтение пяти топиков Kafka с ручным подтверждением смещений."""
+"""Чтение метрик и публикация неисправимых событий в Kafka."""
 
-from aiokafka import AIOKafkaConsumer
+import asyncio
+import base64
+import json
+from typing import Any
 
-from core.contracts import EventSourceABC
-from core.models import EventRecord
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from aiokafka.errors import KafkaError
+
+from core.contracts import DeadLetterError, DeadLetterPublisherABC, EventSourceABC
+from core.events import DEAD_LETTER_TOPIC
+from core.models import EventRecord, MetricTable
 
 
 class KafkaEventSource(EventSourceABC):
@@ -47,3 +54,38 @@ class KafkaEventSource(EventSourceABC):
     async def commit(self) -> None:
         """Подтвердить текущие позиции всех прочитанных партиций."""
         await self._consumer.commit()
+
+
+class KafkaDeadLetterPublisher(DeadLetterPublisherABC):
+    """Сохраняет строку и причину отказа до подтверждения смещений источника."""
+
+    def __init__(self, producer: AIOKafkaProducer) -> None:
+        self._producer = producer
+
+    async def publish(
+        self,
+        record: EventRecord,
+        table: MetricTable | None,
+        row: dict[str, Any] | None,
+        reason: str,
+    ) -> None:
+        message = {
+            "source_topic": record.topic,
+            "source_partition": record.partition,
+            "source_offset": record.offset,
+            "source_payload_base64": base64.b64encode(record.payload).decode("ascii"),
+            "target_table": table.value if table is not None else None,
+            "row": row,
+            "reason": reason,
+        }
+        key = f"{record.topic}:{record.partition}:{record.offset}".encode()
+        value = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
+        try:
+            async with asyncio.timeout(10):
+                await self._producer.send_and_wait(
+                    DEAD_LETTER_TOPIC, key=key, value=value
+                )
+        except (KafkaError, OSError, TimeoutError) as exc:
+            raise DeadLetterError(
+                "Kafka не подтвердила запись проблемного события"
+            ) from exc

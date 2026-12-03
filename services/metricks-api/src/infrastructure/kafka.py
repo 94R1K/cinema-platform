@@ -20,4 +20,4 @@ class KafkaEventPublisher(EventPublisherABC):
             async with asyncio.timeout(10):
                 await self._producer.send_and_wait(topic, key=key, value=payload)
         except (KafkaError, OSError, TimeoutError) as exc:
-            raise PublishError("Kafka did not confirm the event") from exc
+            raise PublishError("Kafka не подтвердила запись события") from exc

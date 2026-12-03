@@ -7,6 +7,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from core.models import MetricTable
 
+DEAD_LETTER_TOPIC = "metrics.dead_letter"
+
 
 class EventBase(BaseModel):
     """Общие поля сообщения без привязки к авторизованному пользователю."""
@@ -50,7 +52,7 @@ class QualityChangeEvent(EventBase):
 class VideoCompletedEvent(EventBase):
     """Досмотр видео до конца."""
 
-    event_type: Literal["video_completed"]
+    event_type: Literal["video_complete", "video_completed"]
     film_id: UUID
     watch_duration_ms: int = Field(ge=0)
 
