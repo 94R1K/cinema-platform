@@ -65,8 +65,8 @@ class KafkaDeadLetterPublisher(DeadLetterPublisherABC):
     async def publish(
         self,
         record: EventRecord,
-        table: MetricTable,
-        row: dict[str, Any],
+        table: MetricTable | None,
+        row: dict[str, Any] | None,
         reason: str,
     ) -> None:
         message = {
@@ -74,7 +74,7 @@ class KafkaDeadLetterPublisher(DeadLetterPublisherABC):
             "source_partition": record.partition,
             "source_offset": record.offset,
             "source_payload_base64": base64.b64encode(record.payload).decode("ascii"),
-            "target_table": table.value,
+            "target_table": table.value if table is not None else None,
             "row": row,
             "reason": reason,
         }

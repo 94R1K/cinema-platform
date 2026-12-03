@@ -13,6 +13,7 @@ from core.contracts import (
     DeadLetterPublisherABC,
     EventSinkABC,
     EventSourceABC,
+    InvalidEventError,
     InvalidRowError,
     SinkError,
 )
@@ -98,13 +99,14 @@ def test_all_event_types_transform(
         assert "filters" not in row.data
 
 
-def test_mismatched_event_type_is_skipped() -> None:
-    """Несоответствие топика и типа сообщения не попадает в ClickHouse."""
+def test_mismatched_event_type_is_rejected() -> None:
+    """Несоответствие топика и типа сообщения требует разбора."""
     record = make_record(
         "metrics.click",
         {"event_type": "page_view", "page_path": "/films", "duration_ms": 1},
     )
-    assert MetricEventTransformer().transform(record) is None
+    with pytest.raises(InvalidEventError, match="проверку схемы"):
+        MetricEventTransformer().transform(record)
 
 
 class FakeSource(EventSourceABC):
@@ -148,13 +150,15 @@ class FakeDeadLetters(DeadLetterPublisherABC):
     def __init__(self, trace: list[str], fail: bool = False) -> None:
         self.trace = trace
         self.fail = fail
-        self.messages: list[tuple[EventRecord, MetricTable, dict[str, Any], str]] = []
+        self.messages: list[
+            tuple[EventRecord, MetricTable | None, dict[str, Any] | None, str]
+        ] = []
 
     async def publish(
         self,
         record: EventRecord,
-        table: MetricTable,
-        row: dict[str, Any],
+        table: MetricTable | None,
+        row: dict[str, Any] | None,
         reason: str,
     ) -> None:
         self.trace.append(f"dlq:{record.offset}")
@@ -266,6 +270,51 @@ def test_dead_letter_failure_keeps_kafka_offsets_uncommitted() -> None:
     with pytest.raises(DeadLetterError):
         finish(pipeline.process_batch([bad]))
     assert trace == ["write:bad", "dlq:10"]
+
+
+def test_invalid_schema_is_published_before_kafka_commit() -> None:
+    """Сообщение с ошибкой схемы сохраняется до подтверждения смещения."""
+    trace: list[str] = []
+    dead_letters = FakeDeadLetters(trace)
+    pipeline = MetricsETL(
+        FakeSource(trace),
+        MetricEventTransformer(),
+        FakeSink(trace),
+        dead_letters,
+        2,
+    )
+    invalid = make_record(
+        "metrics.click",
+        {"event_type": "page_view", "page_path": "/films", "duration_ms": 1},
+    )
+
+    finish(pipeline.process_batch([invalid]))
+
+    assert trace == ["dlq:10", "commit"]
+    assert len(dead_letters.messages) == 1
+    record, table, row, reason = dead_letters.messages[0]
+    assert record is invalid
+    assert table is MetricTable.CLICKS
+    assert row is None
+    assert "event_type" in reason
+
+
+def test_invalid_schema_is_not_committed_when_dead_letter_fails() -> None:
+    """Без подтверждения DLQ исходное смещение остаётся неподтверждённым."""
+    trace: list[str] = []
+    pipeline = MetricsETL(
+        FakeSource(trace),
+        MetricEventTransformer(),
+        FakeSink(trace),
+        FakeDeadLetters(trace, fail=True),
+        2,
+    )
+    invalid = EventRecord("metrics.click", 0, 10, b"{")
+
+    with pytest.raises(DeadLetterError):
+        finish(pipeline.process_batch([invalid]))
+
+    assert trace == ["dlq:10"]
 
 
 def test_temporary_failure_is_retried_then_next_batch_is_read() -> None:

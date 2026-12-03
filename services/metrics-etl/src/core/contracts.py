@@ -23,6 +23,14 @@ class DeadLetterError(SinkError):
     """Kafka не подтвердила запись проблемного события."""
 
 
+class InvalidEventError(Exception):
+    """Сообщение Kafka не соответствует ожидаемой схеме."""
+
+    def __init__(self, reason: str, table: MetricTable | None = None) -> None:
+        super().__init__(reason)
+        self.table = table
+
+
 class EventSourceABC(ABC):
     """Источник событий с ручным подтверждением обработанных смещений."""
 
@@ -47,8 +55,8 @@ class EventTransformerABC(ABC):
     """Преобразователь сообщений брокера в строки хранилища."""
 
     @abstractmethod
-    def transform(self, record: EventRecord) -> EventRow | None:
-        """Вернуть строку для валидного события или пропустить неверное."""
+    def transform(self, record: EventRecord) -> EventRow:
+        """Вернуть строку или сообщить об ошибке проверки схемы."""
 
 
 class EventSinkABC(ABC):
@@ -66,8 +74,8 @@ class DeadLetterPublisherABC(ABC):
     async def publish(
         self,
         record: EventRecord,
-        table: MetricTable,
-        row: dict[str, Any],
+        table: MetricTable | None,
+        row: dict[str, Any] | None,
         reason: str,
     ) -> None:
         """Дождаться подтверждения записи с причиной отказа."""

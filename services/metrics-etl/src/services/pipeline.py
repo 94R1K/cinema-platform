@@ -8,6 +8,7 @@ from core.contracts import (
     EventSinkABC,
     EventSourceABC,
     EventTransformerABC,
+    InvalidEventError,
     InvalidRowError,
     SinkError,
 )
@@ -73,8 +74,21 @@ class MetricsETL:
         for record in records:
             if _position(record) in completed:
                 continue
-            if row := self._transformer.transform(record):
-                grouped.setdefault(row.table, []).append((record, row))
+            try:
+                row = self._transformer.transform(record)
+            except InvalidEventError as exc:
+                await self._dead_letters.publish(record, exc.table, None, str(exc))
+                completed.add(_position(record))
+                logger.warning(
+                    "Событие %s[%d] со смещением %d отправлено в %s: %s",
+                    record.topic,
+                    record.partition,
+                    record.offset,
+                    DEAD_LETTER_TOPIC,
+                    exc,
+                )
+                continue
+            grouped.setdefault(row.table, []).append((record, row))
 
         for table, entries in grouped.items():
             await self._write_or_quarantine(table, entries, completed)
