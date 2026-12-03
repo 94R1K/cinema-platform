@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, PrivateAttr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -22,6 +22,7 @@ class Settings(BaseSettings):
 
     jwt_algorithm: Literal["RS256"] = "RS256"
     jwt_public_key_path: Path
+    _jwt_public_key: str = PrivateAttr()
 
     # PostgreSQL
     postgres_host: str = Field(min_length=1)
@@ -39,9 +40,12 @@ class Settings(BaseSettings):
     redis_port: int = Field(default=6379, ge=1, le=65535)
     redis_db: int = Field(default=0, ge=0)
 
+    def model_post_init(self, _context: Any, /) -> None:
+        self._jwt_public_key = self.jwt_public_key_path.read_text()
+
     @property
     def jwt_public_key(self) -> str:
-        return self.jwt_public_key_path.read_text()
+        return self._jwt_public_key
 
     @property
     def elasticsearch_url(self) -> str:

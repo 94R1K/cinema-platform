@@ -1,9 +1,7 @@
-"""Настройки сервиса метрик."""
-
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -20,13 +18,17 @@ class Settings(BaseSettings):
 
     jwt_algorithm: Literal["RS256"] = "RS256"
     jwt_public_key_path: Path
+    _jwt_public_key: str = PrivateAttr()
 
     project_name: str = "Metrics API"
     kafka_bootstrap_servers: str = Field(default="kafka:9092", min_length=1)
 
+    def model_post_init(self, _context: Any, /) -> None:
+        self._jwt_public_key = self.jwt_public_key_path.read_text()
+
     @property
     def jwt_public_key(self) -> str:
-        return self.jwt_public_key_path.read_text()
+        return self._jwt_public_key
 
 
 settings = Settings()
