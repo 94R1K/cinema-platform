@@ -14,7 +14,7 @@ class EventType(StrEnum):
     CLICK = "click"
     PAGE_VIEW = "page_view"
     QUALITY_CHANGE = "quality_change"
-    VIDEO_COMPLETED = "video_completed"
+    VIDEO_COMPLETE = "video_complete"
     SEARCH_FILTER = "search_filter"
 
 
@@ -22,7 +22,7 @@ TOPICS: dict[EventType, str] = {
     EventType.CLICK: "metrics.click",
     EventType.PAGE_VIEW: "metrics.page_view",
     EventType.QUALITY_CHANGE: "metrics.quality_change",
-    EventType.VIDEO_COMPLETED: "metrics.video_completed",
+    EventType.VIDEO_COMPLETE: "metrics.video_completed",
     EventType.SEARCH_FILTER: "metrics.search_filter",
 }
 
@@ -75,7 +75,7 @@ class QualityChangeEvent(EventBase):
 class VideoCompletedEvent(EventBase):
     """Досмотр фильма или эпизода до конца."""
 
-    event_type: Literal[EventType.VIDEO_COMPLETED] = EventType.VIDEO_COMPLETED
+    event_type: Literal[EventType.VIDEO_COMPLETE] = EventType.VIDEO_COMPLETE
     film_id: UUID
     watch_duration_ms: int = Field(ge=0)
 

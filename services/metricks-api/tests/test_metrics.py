@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import subprocess
+import sys
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -125,7 +128,7 @@ def make_api(publisher: EventPublisherABC, store: PublicationStoreABC) -> FastAP
         ),
         (
             "video-completions",
-            "video_completed",
+            "video_complete",
             {"film_id": str(FILM_ID), "watch_duration_ms": 60000},
         ),
         (
@@ -156,13 +159,68 @@ def test_event_is_published_to_its_topic(
     assert len(publisher.messages) == 1
     topic, key, payload = publisher.messages[0]
     event = json.loads(payload)
-    assert topic == f"metrics.{event_type}"
+    assert topic == (
+        "metrics.video_completed"
+        if event_type == "video_complete"
+        else f"metrics.{event_type}"
+    )
     assert key == VISITOR_ID.bytes
     assert event["event_type"] == event_type
     assert event["visitor_id"] == str(VISITOR_ID)
     assert event["session_id"] == str(SESSION_ID)
     assert UUID(event["event_id"]) == UUID(response_body["event_id"])
     assert event["occurred_at"].endswith("Z")
+
+
+def test_explicit_video_complete_is_published_and_understood_by_etl() -> None:
+    """Документированный тип события проходит API и схему ETL."""
+    publisher = RecordingPublisher()
+    app.state.publisher = publisher
+    body = {
+        "event_type": "video_complete",
+        "visitor_id": str(VISITOR_ID),
+        "session_id": str(SESSION_ID),
+        "film_id": str(FILM_ID),
+        "watch_duration_ms": 60000,
+    }
+
+    async def send_request() -> int:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post("/api/v1/metrics/video-completions", json=body)
+            return response.status_code
+
+    assert asyncio.run(send_request()) == 202
+    topic, _, payload = publisher.messages[0]
+    assert topic == "metrics.video_completed"
+    assert json.loads(payload)["event_type"] == "video_complete"
+
+    etl_src = Path(__file__).resolve().parents[2] / "metrics-etl" / "src"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """import json
+import sys
+from core.models import EventRecord
+from services.transformer import MetricEventTransformer
+
+record = EventRecord(sys.argv[1], 0, 0, sys.stdin.buffer.read())
+row = MetricEventTransformer().transform(record)
+print(json.dumps({"table": row.table.value, "row": row.data}))
+""",
+            topic,
+        ],
+        input=payload,
+        capture_output=True,
+        check=True,
+        cwd=etl_src,
+    )
+    transformed = json.loads(result.stdout)
+    assert transformed["table"] == "video_completions"
+    assert transformed["row"]["film_id"] == str(FILM_ID)
+    assert transformed["row"]["watch_duration_ms"] == 60000
 
 
 @pytest.mark.parametrize(

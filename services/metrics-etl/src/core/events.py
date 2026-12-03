@@ -52,7 +52,7 @@ class QualityChangeEvent(EventBase):
 class VideoCompletedEvent(EventBase):
     """Досмотр видео до конца."""
 
-    event_type: Literal["video_completed"]
+    event_type: Literal["video_complete", "video_completed"]
     film_id: UUID
     watch_duration_ms: int = Field(ge=0)
 
