@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from aiokafka import AIOKafkaProducer
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
@@ -50,6 +51,17 @@ app = FastAPI(
     openapi_url="/api/metrics/openapi.json",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation_error(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Вернуть предусмотренный контрактом код при ошибке схемы запроса."""
+    return JSONResponse(
+        status_code=400,
+        content={"detail": "Событие не соответствует схеме"},
+    )
 
 
 @app.exception_handler(PublishError)

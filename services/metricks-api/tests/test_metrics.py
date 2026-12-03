@@ -244,21 +244,42 @@ print(json.dumps({"table": row.table.value, "row": row.data}))
     ],
 )
 def test_invalid_event_is_not_published(path: str, details: dict[str, object]) -> None:
-    """Ошибочные данные возвращают 422 и не достигают публикатора."""
+    """Ошибочные данные возвращают 400 и не достигают публикатора."""
     publisher = RecordingPublisher()
     app.state.publisher = publisher
     body = {"visitor_id": str(VISITOR_ID), "session_id": str(SESSION_ID), **details}
 
-    async def send_request() -> int:
-        """Получить код ответа на невалидное событие."""
+    async def send_request() -> tuple[int, dict[str, str]]:
+        """Получить ответ на невалидное событие."""
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             response = await client.post(f"/api/v1/metrics/{path}", json=body)
-            return response.status_code
+            return response.status_code, response.json()
 
-    assert asyncio.run(send_request()) == 422
+    assert asyncio.run(send_request()) == (
+        400,
+        {"detail": "Событие не соответствует схеме"},
+    )
     assert publisher.messages == []
+
+
+def test_openapi_documents_schema_error_as_400() -> None:
+    """Спецификация метрик описывает код ошибки схемы из требований."""
+    schema = app.openapi()
+    for path in (
+        "clicks",
+        "page-views",
+        "quality-changes",
+        "video-completions",
+        "search-filters",
+    ):
+        responses = schema["paths"][f"/api/v1/metrics/{path}"]["post"]["responses"]
+        assert responses["400"]["description"] == "Событие не соответствует схеме"
+        assert responses["400"]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/InvalidEventResponse"
+        }
+        assert "422" not in responses
 
 
 def test_broker_failure_returns_503() -> None:
