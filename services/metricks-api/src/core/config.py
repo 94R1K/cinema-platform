@@ -10,7 +10,7 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    """Параметры приложения и подключения к Kafka."""
+    """Параметры приложения и подключений к Kafka и Redis."""
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE if ENV_FILE.is_file() else None,
@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     project_name: str = "Metrics API"
     kafka_bootstrap_servers: str = Field(default="kafka:9092", min_length=1)
+    redis_url: str = Field(default="redis://redis:6379/0", min_length=1)
 
     @property
     def jwt_public_key(self) -> str:

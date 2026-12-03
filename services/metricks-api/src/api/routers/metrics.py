@@ -35,8 +35,7 @@ async def record_click(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать клик по элементу интерфейса."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
@@ -48,8 +47,7 @@ async def record_page_view(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать просмотр страницы и время пребывания."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
@@ -63,8 +61,7 @@ async def record_quality_change(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать смену качества видео."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
@@ -78,8 +75,7 @@ async def record_video_completion(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать завершение просмотра видео."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
@@ -93,8 +89,7 @@ async def record_search_filter(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать применение фильтров поиска."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.get("/health")

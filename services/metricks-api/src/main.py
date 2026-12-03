@@ -6,29 +6,41 @@ from contextlib import asynccontextmanager
 from aiokafka import AIOKafkaProducer
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from redis.asyncio import Redis
 
 from api.routers.metrics import router
 from core.config import settings
+from core.publications import PublicationConflict, PublicationUnavailable
 from core.publisher import PublishError
 from infrastructure.kafka import KafkaEventPublisher
+from infrastructure.publications import RedisPublicationStore
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Открыть один Kafka producer на весь срок работы приложения."""
+    """Открыть Kafka producer и общее хранилище публикаций."""
     producer = AIOKafkaProducer(
         bootstrap_servers=settings.kafka_bootstrap_servers,
         enable_idempotence=True,
         request_timeout_ms=10000,
     )
+    redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    producer_started = False
     try:
+        await redis.ping()
         await producer.start()
+        producer_started = True
         app.state.publisher = KafkaEventPublisher(producer)
+        app.state.publications = RedisPublicationStore(redis)
         yield
     finally:
-        await producer.stop()
+        try:
+            if producer_started:
+                await producer.stop()
+        finally:
+            await redis.aclose()
 
 
 app = FastAPI(
@@ -43,9 +55,31 @@ app = FastAPI(
 @app.exception_handler(PublishError)
 async def handle_publish_error(request: Request, exc: PublishError) -> JSONResponse:
     """Ответить 503, если Kafka не подтвердила публикацию."""
-    logger.error("Failed to publish metric: %s", exc, exc_info=exc)
+    logger.error("Не удалось опубликовать метрику: %s", exc, exc_info=exc)
     return JSONResponse(
-        status_code=503, content={"detail": "Metric delivery not confirmed"}
+        status_code=503, content={"detail": "Доставка события в Kafka не подтверждена"}
+    )
+
+
+@app.exception_handler(PublicationConflict)
+async def handle_publication_conflict(
+    request: Request, exc: PublicationConflict
+) -> JSONResponse:
+    """Отклонить повторное использование event_id для другого события."""
+    return JSONResponse(
+        status_code=409,
+        content={"detail": "event_id уже используется для другого события"},
+    )
+
+
+@app.exception_handler(PublicationUnavailable)
+async def handle_publication_unavailable(
+    request: Request, exc: PublicationUnavailable
+) -> JSONResponse:
+    """Не выдавать подтверждение без достоверного состояния публикации."""
+    logger.error("Состояние публикации метрики недоступно: %s", exc, exc_info=exc)
+    return JSONResponse(
+        status_code=503, content={"detail": "Статус доставки события неизвестен"}
     )
 
 
