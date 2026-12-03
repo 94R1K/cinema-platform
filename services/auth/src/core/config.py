@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, PrivateAttr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     jwt_algorithm: Literal["RS256"] = "RS256"
     jwt_private_key_path: Path
     jwt_public_key_path: Path
+    _jwt_private_key: str = PrivateAttr()
+    _jwt_public_key: str = PrivateAttr()
+
     rate_limit_secret: SecretStr
 
     # Ограничение частоты попыток входа
@@ -67,13 +70,17 @@ class Settings(BaseSettings):
 
     token_debug_mode: bool = False
 
+    def model_post_init(self, _context: Any, /) -> None:
+        self._jwt_private_key = self.jwt_private_key_path.read_text()
+        self._jwt_public_key = self.jwt_public_key_path.read_text()
+
     @property
     def jwt_private_key(self) -> str:
-        return self.jwt_private_key_path.read_text()
+        return self._jwt_private_key
 
     @property
     def jwt_public_key(self) -> str:
-        return self.jwt_public_key_path.read_text()
+        return self._jwt_public_key
 
     @property
     def postgres_url(self) -> URL:
