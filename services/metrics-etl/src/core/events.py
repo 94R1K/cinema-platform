@@ -7,6 +7,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from core.models import MetricTable
 
+DEAD_LETTER_TOPIC = "metrics.dead_letter"
+
 
 class EventBase(BaseModel):
     """Общие поля сообщения без привязки к авторизованному пользователю."""

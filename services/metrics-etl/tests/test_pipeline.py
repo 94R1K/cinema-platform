@@ -1,5 +1,6 @@
 """Проверки преобразования событий и порядка подтверждения Kafka."""
 
+import asyncio
 import json
 from collections.abc import Coroutine, Sequence
 from typing import Any
@@ -7,7 +8,14 @@ from uuid import uuid4
 
 import pytest
 
-from core.contracts import EventSinkABC, EventSourceABC, SinkError
+from core.contracts import (
+    DeadLetterError,
+    DeadLetterPublisherABC,
+    EventSinkABC,
+    EventSourceABC,
+    InvalidRowError,
+    SinkError,
+)
 from core.events import TOPIC_MODELS
 from core.models import EventRecord, MetricTable
 from services.pipeline import MetricsETL
@@ -131,7 +139,37 @@ class FakeSink(EventSinkABC):
         """Сохранить порядок операций для проверки."""
         self.trace.append(f"write:{table.value}:{len(rows)}")
         if self.fail:
-            raise SinkError("ClickHouse unavailable")
+            raise SinkError("ClickHouse недоступен")
+
+
+class FakeDeadLetters(DeadLetterPublisherABC):
+    """Записывает подтверждённые публикации проблемных событий."""
+
+    def __init__(self, trace: list[str], fail: bool = False) -> None:
+        self.trace = trace
+        self.fail = fail
+        self.messages: list[tuple[EventRecord, MetricTable, dict[str, Any], str]] = []
+
+    async def publish(
+        self,
+        record: EventRecord,
+        table: MetricTable,
+        row: dict[str, Any],
+        reason: str,
+    ) -> None:
+        self.trace.append(f"dlq:{record.offset}")
+        if self.fail:
+            raise DeadLetterError("Kafka не подтвердила запись")
+        self.messages.append((record, table, row, reason))
+
+
+class RejectingSink(FakeSink):
+    """Имитирует отказ ClickHouse только для одной строки пачки."""
+
+    async def write(self, table: MetricTable, rows: Sequence[dict[str, Any]]) -> None:
+        self.trace.append("write:" + ",".join(str(row["element_id"]) for row in rows))
+        if any(row["element_id"] == "bad" for row in rows):
+            raise InvalidRowError("Некорректное значение element_id")
 
 
 def test_commit_follows_successful_write() -> None:
@@ -139,7 +177,9 @@ def test_commit_follows_successful_write() -> None:
     trace: list[str] = []
     source = FakeSource(trace)
     sink = FakeSink(trace)
-    pipeline = MetricsETL(source, MetricEventTransformer(), sink, 2)
+    pipeline = MetricsETL(
+        source, MetricEventTransformer(), sink, FakeDeadLetters(trace), 2
+    )
     records = [
         make_record(
             "metrics.click",
@@ -155,12 +195,140 @@ def test_failed_write_does_not_commit() -> None:
     """Отказ ClickHouse сохраняет смещения Kafka неподтверждёнными."""
     trace: list[str] = []
     pipeline = MetricsETL(
-        FakeSource(trace), MetricEventTransformer(), FakeSink(trace, fail=True), 2
+        FakeSource(trace),
+        MetricEventTransformer(),
+        FakeSink(trace, fail=True),
+        FakeDeadLetters(trace),
+        2,
     )
     record = make_record("metrics.page_view", {"page_path": "/films", "duration_ms": 1})
     with pytest.raises(SinkError):
         finish(pipeline.process_batch([record]))
     assert trace == ["write:page_views:1"]
+
+
+def test_bad_row_goes_to_dead_letter_before_later_good_row() -> None:
+    """Подтвердить Kafka только после DLQ и записи остальных строк."""
+    trace: list[str] = []
+    dead_letters = FakeDeadLetters(trace)
+    pipeline = MetricsETL(
+        FakeSource(trace),
+        MetricEventTransformer(),
+        RejectingSink(trace),
+        dead_letters,
+        2,
+    )
+    first = make_record(
+        "metrics.click",
+        {"element_type": "film", "element_id": "first", "page_path": "/"},
+    )
+    bad = make_record(
+        "metrics.click", {"element_type": "film", "element_id": "bad", "page_path": "/"}
+    )
+    last = make_record(
+        "metrics.click",
+        {"element_type": "film", "element_id": "last", "page_path": "/"},
+    )
+    finish(pipeline.process_batch([first, bad, last]))
+    assert trace == [
+        "write:first,bad,last",
+        "write:first",
+        "write:bad,last",
+        "write:bad",
+        "dlq:10",
+        "write:last",
+        "commit",
+    ]
+    assert len(dead_letters.messages) == 1
+    record, table, row, reason = dead_letters.messages[0]
+    assert record is bad
+    assert table is MetricTable.CLICKS
+    assert row["element_id"] == "bad"
+    assert reason == "Некорректное значение element_id"
+
+
+def test_dead_letter_failure_keeps_kafka_offsets_uncommitted() -> None:
+    """При отказе отдельного топика исходная пачка остаётся для повтора."""
+    trace: list[str] = []
+    pipeline = MetricsETL(
+        FakeSource(trace),
+        MetricEventTransformer(),
+        RejectingSink(trace),
+        FakeDeadLetters(trace, fail=True),
+        2,
+    )
+    bad = make_record(
+        "metrics.click", {"element_type": "film", "element_id": "bad", "page_path": "/"}
+    )
+    with pytest.raises(DeadLetterError):
+        finish(pipeline.process_batch([bad]))
+    assert trace == ["write:bad", "dlq:10"]
+
+
+def test_temporary_failure_is_retried_then_next_batch_is_read() -> None:
+    """После временного сбоя ETL повторяет запись и читает новую пачку."""
+    trace: list[str] = []
+
+    class FiniteSource(FakeSource):
+        def __init__(self) -> None:
+            super().__init__(trace)
+            self.batches = [
+                [
+                    make_record(
+                        "metrics.page_view",
+                        {"page_path": "/first", "duration_ms": 1},
+                    )
+                ],
+                [
+                    make_record(
+                        "metrics.page_view",
+                        {"page_path": "/next", "duration_ms": 2},
+                    )
+                ],
+            ]
+
+        async def read_batch(self) -> list[EventRecord]:
+            trace.append("read")
+            if self.batches:
+                return self.batches.pop(0)
+            raise StopAsyncIteration
+
+        async def stop(self) -> None:
+            trace.append("stop")
+
+    class RetryOnceSink(FakeSink):
+        def __init__(self) -> None:
+            super().__init__(trace)
+            self.attempts = 0
+
+        async def write(
+            self, table: MetricTable, rows: Sequence[dict[str, Any]]
+        ) -> None:
+            self.attempts += 1
+            trace.append(f"write:{rows[0]['page_path']}")
+            if self.attempts == 1:
+                raise SinkError("Временный сбой ClickHouse")
+
+    pipeline = MetricsETL(
+        FiniteSource(),
+        MetricEventTransformer(),
+        RetryOnceSink(),
+        FakeDeadLetters(trace),
+        0.001,
+    )
+    with pytest.raises(StopAsyncIteration):
+        asyncio.run(pipeline.run())
+    assert trace == [
+        "read",
+        "write:/first",
+        "write:/first",
+        "commit",
+        "read",
+        "write:/next",
+        "commit",
+        "read",
+        "stop",
+    ]
 
 
 def test_topics_cover_all_tables() -> None:

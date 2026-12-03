@@ -8,7 +8,19 @@ from core.models import EventRecord, EventRow, MetricTable
 
 
 class SinkError(Exception):
-    """ClickHouse не подтвердил загрузку пачки."""
+    """Временный сбой загрузки, после которого можно повторить попытку."""
+
+
+class InvalidRowError(Exception):
+    """ClickHouse отклонил содержимое одной или нескольких строк."""
+
+
+class FatalSinkError(Exception):
+    """Ошибка конфигурации ClickHouse, которую не исправит повтор пачки."""
+
+
+class DeadLetterError(SinkError):
+    """Kafka не подтвердила запись проблемного события."""
 
 
 class EventSourceABC(ABC):
@@ -45,3 +57,17 @@ class EventSinkABC(ABC):
     @abstractmethod
     async def write(self, table: MetricTable, rows: Sequence[dict[str, Any]]) -> None:
         """Загрузить пачку строк в таблицу и дождаться подтверждения."""
+
+
+class DeadLetterPublisherABC(ABC):
+    """Публикация неисправимых событий в отдельный топик Kafka."""
+
+    @abstractmethod
+    async def publish(
+        self,
+        record: EventRecord,
+        table: MetricTable,
+        row: dict[str, Any],
+        reason: str,
+    ) -> None:
+        """Дождаться подтверждения записи с причиной отказа."""

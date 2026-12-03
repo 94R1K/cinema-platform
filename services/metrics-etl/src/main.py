@@ -5,12 +5,12 @@ import logging
 import signal
 
 from aiohttp import ClientSession, ClientTimeout, TCPConnector
-from aiokafka import AIOKafkaConsumer
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
 from core.config import settings
 from core.events import TOPIC_MODELS
 from infrastructure.clickhouse import ClickHouseEventSink
-from infrastructure.kafka import KafkaEventSource
+from infrastructure.kafka import KafkaDeadLetterPublisher, KafkaEventSource
 from services.pipeline import MetricsETL
 from services.transformer import MetricEventTransformer
 
@@ -39,24 +39,34 @@ async def run() -> None:
         batch_size=settings.batch_size,
         poll_timeout_ms=settings.poll_timeout_ms,
     )
-    async with ClientSession(
-        timeout=ClientTimeout(total=30),
-        connector=TCPConnector(limit=1),
-    ) as session:
-        sink = ClickHouseEventSink(
-            session=session,
-            url=settings.clickhouse_url,
-            database=settings.clickhouse_database,
-            user=settings.clickhouse_user,
-            password=settings.clickhouse_password.get_secret_value(),
-        )
-        pipeline = MetricsETL(
-            source=source,
-            transformer=MetricEventTransformer(),
-            sink=sink,
-            retry_delay_seconds=settings.retry_delay_seconds,
-        )
-        await pipeline.run()
+    producer = AIOKafkaProducer(
+        bootstrap_servers=settings.kafka_bootstrap_servers,
+        enable_idempotence=True,
+        request_timeout_ms=10000,
+    )
+    await producer.start()
+    try:
+        async with ClientSession(
+            timeout=ClientTimeout(total=30),
+            connector=TCPConnector(limit=1),
+        ) as session:
+            sink = ClickHouseEventSink(
+                session=session,
+                url=settings.clickhouse_url,
+                database=settings.clickhouse_database,
+                user=settings.clickhouse_user,
+                password=settings.clickhouse_password.get_secret_value(),
+            )
+            pipeline = MetricsETL(
+                source=source,
+                transformer=MetricEventTransformer(),
+                sink=sink,
+                dead_letters=KafkaDeadLetterPublisher(producer),
+                retry_delay_seconds=settings.retry_delay_seconds,
+            )
+            await pipeline.run()
+    finally:
+        await producer.stop()
 
 
 def main() -> None:
@@ -68,7 +78,7 @@ def main() -> None:
     try:
         asyncio.run(run())
     except KeyboardInterrupt, asyncio.CancelledError:
-        logger.info("Metrics ETL stopped")
+        logger.info("Перенос метрик остановлен")
 
 
 if __name__ == "__main__":
