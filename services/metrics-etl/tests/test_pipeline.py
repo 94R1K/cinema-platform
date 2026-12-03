@@ -26,7 +26,7 @@ SESSION_ID = str(uuid4())
 FILM_ID = str(uuid4())
 
 
-def make_record(topic: str, details: dict[str, Any]) -> EventRecord:
+def make_record(topic: str, details: dict[str, Any], offset: int = 10) -> EventRecord:
     """Создать сообщение с общими полями формата API метрик."""
     event_type = topic.removeprefix("metrics.")
     payload = {
@@ -37,7 +37,7 @@ def make_record(topic: str, details: dict[str, Any]) -> EventRecord:
         "occurred_at": "2026-11-28T14:30:00Z",
         **details,
     }
-    return EventRecord(topic, 0, 10, json.dumps(payload).encode())
+    return EventRecord(topic, 0, offset, json.dumps(payload).encode())
 
 
 def finish(coroutine: Coroutine[Any, Any, Any]) -> Any:
@@ -223,11 +223,14 @@ def test_bad_row_goes_to_dead_letter_before_later_good_row() -> None:
         {"element_type": "film", "element_id": "first", "page_path": "/"},
     )
     bad = make_record(
-        "metrics.click", {"element_type": "film", "element_id": "bad", "page_path": "/"}
+        "metrics.click",
+        {"element_type": "film", "element_id": "bad", "page_path": "/"},
+        offset=11,
     )
     last = make_record(
         "metrics.click",
         {"element_type": "film", "element_id": "last", "page_path": "/"},
+        offset=12,
     )
     finish(pipeline.process_batch([first, bad, last]))
     assert trace == [
@@ -235,7 +238,7 @@ def test_bad_row_goes_to_dead_letter_before_later_good_row() -> None:
         "write:first",
         "write:bad,last",
         "write:bad",
-        "dlq:10",
+        "dlq:11",
         "write:last",
         "commit",
     ]
@@ -328,6 +331,62 @@ def test_temporary_failure_is_retried_then_next_batch_is_read() -> None:
         "commit",
         "read",
         "stop",
+    ]
+
+
+def test_retry_after_second_table_failure_does_not_duplicate_clicks() -> None:
+    """После успешных кликов ошибка просмотров не увеличивает число кликов."""
+    trace: list[str] = []
+    records = [
+        make_record(
+            "metrics.click",
+            {"element_type": "film", "element_id": FILM_ID, "page_path": "/"},
+        ),
+        make_record("metrics.page_view", {"page_path": "/", "duration_ms": 1}),
+    ]
+
+    class OneBatchSource(FakeSource):
+        def __init__(self) -> None:
+            super().__init__(trace)
+            self.read = False
+
+        async def read_batch(self) -> list[EventRecord]:
+            if self.read:
+                raise StopAsyncIteration
+            self.read = True
+            return records
+
+    class CountingSink(FakeSink):
+        def __init__(self) -> None:
+            super().__init__(trace)
+            self.click_rows: list[dict[str, Any]] = []
+            self.view_rows: list[dict[str, Any]] = []
+            self.failed_view = False
+
+        async def write(
+            self, table: MetricTable, rows: Sequence[dict[str, Any]]
+        ) -> None:
+            trace.append(f"write:{table.value}")
+            if table is MetricTable.PAGE_VIEWS and not self.failed_view:
+                self.failed_view = True
+                raise SinkError("Временный сбой записи просмотров")
+            target = self.click_rows if table is MetricTable.CLICKS else self.view_rows
+            target.extend(rows)
+
+    sink = CountingSink()
+    pipeline = MetricsETL(
+        OneBatchSource(), MetricEventTransformer(), sink, FakeDeadLetters(trace), 0.001
+    )
+    with pytest.raises(StopAsyncIteration):
+        asyncio.run(pipeline.run())
+
+    assert len(sink.click_rows) == 1
+    assert len(sink.view_rows) == 1
+    assert trace == [
+        "write:clicks",
+        "write:page_views",
+        "write:page_views",
+        "commit",
     ]
 
 
