@@ -4,15 +4,19 @@ import asyncio
 import json
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from jose import jwt
+from rsa import newkeys
 
-from api.dependencies.auth import security_jwt
 from api.routers.metrics import router
+from core.config import settings
 from core.publications import Publication, PublicationStoreABC
 from core.publisher import EventPublisherABC, PublishError
 from main import app
@@ -23,10 +27,12 @@ class RecordingPublisher(EventPublisherABC):
 
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
+        self.attempts = 0
         self.messages: list[tuple[str, bytes, bytes]] = []
 
     async def publish(self, topic: str, key: bytes, payload: bytes) -> None:
         """Сохранить сообщение или имитировать отказ брокера."""
+        self.attempts += 1
         if self.fail:
             raise PublishError("Брокер недоступен")
         self.messages.append((topic, key, payload))
@@ -83,18 +89,49 @@ SESSION_ID = uuid4()
 FILM_ID = uuid4()
 
 
-async def fake_user() -> None:
-    """Разрешить HTTP-проверки без подписанного JWT."""
+@pytest.fixture(scope="module")
+def auth_tokens(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[dict[str, str]]:
+    """Подписать действующий и просроченный JWT тестовым RSA-ключом."""
+    public_key, private_key = newkeys(2048)
+    public_key_path = tmp_path_factory.mktemp("metrics-jwt") / "public.pem"
+    public_key_path.write_bytes(public_key.save_pkcs1())
+    previous_path = settings.jwt_public_key_path
+    settings.jwt_public_key_path = public_key_path
+    claims = {
+        "user_id": str(uuid4()),
+        "session_id": str(SESSION_ID),
+        "jti": str(uuid4()),
+        "type": "access",
+    }
+    private_pem = private_key.save_pkcs1().decode()
+    now = int(time.time())
+    try:
+        yield {
+            "valid": jwt.encode(
+                {**claims, "exp": now + 3600}, private_pem, algorithm="RS256"
+            ),
+            "expired": jwt.encode(
+                {**claims, "exp": now - 3600}, private_pem, algorithm="RS256"
+            ),
+        }
+    finally:
+        settings.jwt_public_key_path = previous_path
+
+
+@pytest.fixture
+def auth_headers(auth_tokens: dict[str, str]) -> dict[str, str]:
+    """Передать в HTTP-запросе действительный Bearer-токен."""
+    return {"Authorization": f"Bearer {auth_tokens['valid']}"}
 
 
 @pytest.fixture(autouse=True)
-def publication_store() -> MemoryPublicationStore:
-    """Изолировать записи между тестами и обойти JWT-проверку HTTP-слоя."""
+def publication_store() -> Iterator[MemoryPublicationStore]:
+    """Изолировать записи публикаций между тестами."""
     store = MemoryPublicationStore()
     app.state.publications = store
-    app.dependency_overrides[security_jwt] = fake_user
     yield store
-    app.dependency_overrides.clear()
 
 
 def make_api(publisher: EventPublisherABC, store: PublicationStoreABC) -> FastAPI:
@@ -103,7 +140,6 @@ def make_api(publisher: EventPublisherABC, store: PublicationStoreABC) -> FastAP
     api.include_router(router)
     api.state.publisher = publisher
     api.state.publications = store
-    api.dependency_overrides[security_jwt] = fake_user
     return api
 
 
@@ -139,7 +175,10 @@ def make_api(publisher: EventPublisherABC, store: PublicationStoreABC) -> FastAP
     ],
 )
 def test_event_is_published_to_its_topic(
-    path: str, event_type: str, details: dict[str, object]
+    path: str,
+    event_type: str,
+    details: dict[str, object],
+    auth_headers: dict[str, str],
 ) -> None:
     """Каждый endpoint отправляет валидный JSON в собственный топик."""
     publisher = RecordingPublisher()
@@ -149,7 +188,9 @@ def test_event_is_published_to_its_topic(
     async def send_request() -> tuple[int, dict[str, object]]:
         """Отправить запрос через ASGI без запуска Kafka."""
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=auth_headers,
         ) as client:
             response = await client.post(f"/api/v1/metrics/{path}", json=body)
             return response.status_code, response.json()
@@ -172,7 +213,9 @@ def test_event_is_published_to_its_topic(
     assert event["occurred_at"].endswith("Z")
 
 
-def test_explicit_video_complete_is_published_and_understood_by_etl() -> None:
+def test_explicit_video_complete_is_published_and_understood_by_etl(
+    auth_headers: dict[str, str],
+) -> None:
     """Документированный тип события проходит API и схему ETL."""
     publisher = RecordingPublisher()
     app.state.publisher = publisher
@@ -186,7 +229,9 @@ def test_explicit_video_complete_is_published_and_understood_by_etl() -> None:
 
     async def send_request() -> int:
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=auth_headers,
         ) as client:
             response = await client.post("/api/v1/metrics/video-completions", json=body)
             return response.status_code
@@ -243,7 +288,9 @@ print(json.dumps({"table": row.table.value, "row": row.data}))
         ),
     ],
 )
-def test_invalid_event_is_not_published(path: str, details: dict[str, object]) -> None:
+def test_invalid_event_is_not_published(
+    path: str, details: dict[str, object], auth_headers: dict[str, str]
+) -> None:
     """Ошибочные данные возвращают 400 и не достигают публикатора."""
     publisher = RecordingPublisher()
     app.state.publisher = publisher
@@ -252,7 +299,9 @@ def test_invalid_event_is_not_published(path: str, details: dict[str, object]) -
     async def send_request() -> tuple[int, dict[str, str]]:
         """Получить ответ на невалидное событие."""
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=auth_headers,
         ) as client:
             response = await client.post(f"/api/v1/metrics/{path}", json=body)
             return response.status_code, response.json()
@@ -282,14 +331,53 @@ def test_openapi_documents_schema_error_as_400() -> None:
         assert "422" not in responses
 
 
-def test_broker_failure_returns_503() -> None:
+@pytest.mark.parametrize("token_state", ["missing", "expired"])
+def test_missing_or_expired_token_does_not_publish(
+    token_state: str, auth_tokens: dict[str, str]
+) -> None:
+    """Без действующего токена API возвращает 401 до вызова публикатора."""
+    publisher = RecordingPublisher()
+    app.state.publisher = publisher
+    headers = (
+        {"Authorization": f"Bearer {auth_tokens['expired']}"}
+        if token_state == "expired"
+        else {}
+    )
+
+    async def send_request() -> int:
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=headers,
+        ) as client:
+            response = await client.post(
+                "/api/v1/metrics/clicks",
+                json={
+                    "visitor_id": str(VISITOR_ID),
+                    "session_id": str(SESSION_ID),
+                    "element_type": "film",
+                    "element_id": str(FILM_ID),
+                    "page_path": "/films",
+                },
+            )
+            return response.status_code
+
+    assert asyncio.run(send_request()) == 401
+    assert publisher.attempts == 0
+    assert publisher.messages == []
+
+
+def test_broker_failure_returns_503(auth_headers: dict[str, str]) -> None:
     """API не подтверждает событие, когда брокер недоступен."""
-    app.state.publisher = RecordingPublisher(fail=True)
+    publisher = RecordingPublisher(fail=True)
+    app.state.publisher = publisher
 
     async def send_request() -> tuple[int, str]:
         """Отправить корректное событие при отказе публикатора."""
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=auth_headers,
         ) as client:
             response = await client.post(
                 "/api/v1/metrics/clicks",
@@ -307,10 +395,12 @@ def test_broker_failure_returns_503() -> None:
         503,
         "Доставка события в Kafka не подтверждена",
     )
+    assert publisher.attempts == 1
 
 
 def test_concurrent_requests_publish_once(
     publication_store: MemoryPublicationStore,
+    auth_headers: dict[str, str],
 ) -> None:
     """Два экземпляра API с одним Redis-реестром дают одну отправку."""
     first_publisher = WaitingPublisher()
@@ -330,10 +420,14 @@ def test_concurrent_requests_publish_once(
     async def send_requests() -> tuple[object, object]:
         async with (
             AsyncClient(
-                transport=ASGITransport(app=first_api), base_url="http://one"
+                transport=ASGITransport(app=first_api),
+                base_url="http://one",
+                headers=auth_headers,
             ) as first_client,
             AsyncClient(
-                transport=ASGITransport(app=second_api), base_url="http://two"
+                transport=ASGITransport(app=second_api),
+                base_url="http://two",
+                headers=auth_headers,
             ) as second_client,
         ):
             first = asyncio.create_task(
@@ -358,6 +452,7 @@ def test_concurrent_requests_publish_once(
 
 def test_retry_after_lost_response_returns_saved_confirmation(
     publication_store: MemoryPublicationStore,
+    auth_headers: dict[str, str],
 ) -> None:
     """Повтор после потери HTTP-ответа не публикует событие снова."""
     first_publisher = RecordingPublisher()
@@ -375,13 +470,17 @@ def test_retry_after_lost_response_returns_saved_confirmation(
 
     async def send_requests() -> tuple[object, object]:
         async with AsyncClient(
-            transport=ASGITransport(app=first_api), base_url="http://one"
+            transport=ASGITransport(app=first_api),
+            base_url="http://one",
+            headers=auth_headers,
         ) as first_client:
             lost_response = await first_client.post(
                 "/api/v1/metrics/page-views", json=body
             )
         async with AsyncClient(
-            transport=ASGITransport(app=second_api), base_url="http://two"
+            transport=ASGITransport(app=second_api),
+            base_url="http://two",
+            headers=auth_headers,
         ) as second_client:
             retry = await second_client.post("/api/v1/metrics/page-views", json=body)
         return lost_response, retry
@@ -393,7 +492,9 @@ def test_retry_after_lost_response_returns_saved_confirmation(
     assert second_publisher.messages == []
 
 
-def test_generated_event_id_can_be_used_for_later_retry() -> None:
+def test_generated_event_id_can_be_used_for_later_retry(
+    auth_headers: dict[str, str],
+) -> None:
     """ID из ответа подходит для повтора запроса без исходного event_id."""
     publisher = RecordingPublisher()
     app.state.publisher = publisher
@@ -406,7 +507,9 @@ def test_generated_event_id_can_be_used_for_later_retry() -> None:
 
     async def send_requests() -> tuple[object, object]:
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=auth_headers,
         ) as client:
             first = await client.post("/api/v1/metrics/page-views", json=body)
             retry = await client.post(
@@ -421,7 +524,9 @@ def test_generated_event_id_can_be_used_for_later_retry() -> None:
     assert len(publisher.messages) == 1
 
 
-def test_same_event_id_with_different_payload_is_rejected() -> None:
+def test_same_event_id_with_different_payload_is_rejected(
+    auth_headers: dict[str, str],
+) -> None:
     """Коллизия event_id не скрывает изменение данных события."""
     publisher = RecordingPublisher()
     app.state.publisher = publisher
@@ -436,7 +541,9 @@ def test_same_event_id_with_different_payload_is_rejected() -> None:
 
     async def send_requests() -> tuple[int, int, str]:
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=auth_headers,
         ) as client:
             accepted = await client.post("/api/v1/metrics/page-views", json=body)
             changed = await client.post(
@@ -453,7 +560,9 @@ def test_same_event_id_with_different_payload_is_rejected() -> None:
     assert len(publisher.messages) == 1
 
 
-def test_unknown_kafka_result_is_not_republished() -> None:
+def test_unknown_kafka_result_is_not_republished(
+    auth_headers: dict[str, str],
+) -> None:
     """После неоднозначной ошибки Kafka повтор не создаёт вторую отправку."""
     app.state.publisher = RecordingPublisher(fail=True)
     event_id = uuid4()
@@ -467,7 +576,9 @@ def test_unknown_kafka_result_is_not_republished() -> None:
 
     async def send_requests() -> tuple[int, int, str, RecordingPublisher]:
         async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers=auth_headers,
         ) as client:
             first = await client.post("/api/v1/metrics/page-views", json=body)
             second_publisher = RecordingPublisher()
