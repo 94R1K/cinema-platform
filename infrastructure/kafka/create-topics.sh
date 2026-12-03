@@ -6,7 +6,8 @@ for topic in \
   metrics.page_view \
   metrics.quality_change \
   metrics.video_completed \
-  metrics.search_filter
+  metrics.search_filter \
+  metrics.dead_letter
 do
   /opt/kafka/bin/kafka-topics.sh \
     --bootstrap-server kafka:9092 \

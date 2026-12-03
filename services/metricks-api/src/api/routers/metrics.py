@@ -26,8 +26,26 @@ class EventAccepted(BaseModel):
     event_id: UUID
 
 
+class InvalidEventResponse(BaseModel):
+    """Ответ при ошибке проверки схемы события."""
+
+    detail: str
+
+
+SCHEMA_ERROR_RESPONSES = {
+    400: {
+        "model": InvalidEventResponse,
+        "description": "Событие не соответствует схеме",
+    },
+    "4XX": {"description": "Ошибка клиента"},
+}
+
+
 @router.post(
-    "/clicks", response_model=EventAccepted, status_code=status.HTTP_202_ACCEPTED
+    "/clicks",
+    response_model=EventAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=SCHEMA_ERROR_RESPONSES,
 )
 async def record_click(
     event: ClickEvent,
@@ -35,12 +53,14 @@ async def record_click(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать клик по элементу интерфейса."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
-    "/page-views", response_model=EventAccepted, status_code=status.HTTP_202_ACCEPTED
+    "/page-views",
+    response_model=EventAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=SCHEMA_ERROR_RESPONSES,
 )
 async def record_page_view(
     event: PageViewEvent,
@@ -48,14 +68,14 @@ async def record_page_view(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать просмотр страницы и время пребывания."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
     "/quality-changes",
     response_model=EventAccepted,
     status_code=status.HTTP_202_ACCEPTED,
+    responses=SCHEMA_ERROR_RESPONSES,
 )
 async def record_quality_change(
     event: QualityChangeEvent,
@@ -63,14 +83,14 @@ async def record_quality_change(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать смену качества видео."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
     "/video-completions",
     response_model=EventAccepted,
     status_code=status.HTTP_202_ACCEPTED,
+    responses=SCHEMA_ERROR_RESPONSES,
 )
 async def record_video_completion(
     event: VideoCompletedEvent,
@@ -78,14 +98,14 @@ async def record_video_completion(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать завершение просмотра видео."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.post(
     "/search-filters",
     response_model=EventAccepted,
     status_code=status.HTTP_202_ACCEPTED,
+    responses=SCHEMA_ERROR_RESPONSES,
 )
 async def record_search_filter(
     event: SearchFilterEvent,
@@ -93,8 +113,7 @@ async def record_search_filter(
     user: UserDependency,
 ) -> EventAccepted:
     """Записать применение фильтров поиска."""
-    await service.record(event)
-    return EventAccepted(event_id=event.event_id)
+    return EventAccepted(event_id=await service.record(event))
 
 
 @router.get("/health")

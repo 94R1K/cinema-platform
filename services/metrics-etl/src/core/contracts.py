@@ -8,7 +8,27 @@ from core.models import EventRecord, EventRow, MetricTable
 
 
 class SinkError(Exception):
-    """ClickHouse не подтвердил загрузку пачки."""
+    """Временный сбой загрузки, после которого можно повторить попытку."""
+
+
+class InvalidRowError(Exception):
+    """ClickHouse отклонил содержимое одной или нескольких строк."""
+
+
+class FatalSinkError(Exception):
+    """Ошибка конфигурации ClickHouse, которую не исправит повтор пачки."""
+
+
+class DeadLetterError(SinkError):
+    """Kafka не подтвердила запись проблемного события."""
+
+
+class InvalidEventError(Exception):
+    """Сообщение Kafka не соответствует ожидаемой схеме."""
+
+    def __init__(self, reason: str, table: MetricTable | None = None) -> None:
+        super().__init__(reason)
+        self.table = table
 
 
 class EventSourceABC(ABC):
@@ -35,8 +55,8 @@ class EventTransformerABC(ABC):
     """Преобразователь сообщений брокера в строки хранилища."""
 
     @abstractmethod
-    def transform(self, record: EventRecord) -> EventRow | None:
-        """Вернуть строку для валидного события или пропустить неверное."""
+    def transform(self, record: EventRecord) -> EventRow:
+        """Вернуть строку или сообщить об ошибке проверки схемы."""
 
 
 class EventSinkABC(ABC):
@@ -45,3 +65,17 @@ class EventSinkABC(ABC):
     @abstractmethod
     async def write(self, table: MetricTable, rows: Sequence[dict[str, Any]]) -> None:
         """Загрузить пачку строк в таблицу и дождаться подтверждения."""
+
+
+class DeadLetterPublisherABC(ABC):
+    """Публикация неисправимых событий в отдельный топик Kafka."""
+
+    @abstractmethod
+    async def publish(
+        self,
+        record: EventRecord,
+        table: MetricTable | None,
+        row: dict[str, Any] | None,
+        reason: str,
+    ) -> None:
+        """Дождаться подтверждения записи с причиной отказа."""

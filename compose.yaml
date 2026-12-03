@@ -115,6 +115,8 @@ services:
     depends_on:
       kafka-topics:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   kafka:
@@ -161,7 +163,7 @@ services:
       CLICKHOUSE_URL: http://clickhouse:8123
       CLICKHOUSE_DATABASE: metrics
       CLICKHOUSE_USER: metrics
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-metrics_local_password}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
     depends_on:
       kafka-topics:
         condition: service_completed_successfully
@@ -178,7 +180,7 @@ services:
     environment:
       CLICKHOUSE_DB: metrics
       CLICKHOUSE_USER: metrics
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-metrics_local_password}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
     volumes:
       - clickhouse-data:/var/lib/clickhouse
