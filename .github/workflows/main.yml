@@ -41,6 +41,9 @@ jobs:
         run: |
           cp services/admin-panel/.env.example services/admin-panel/.env
           cp services/auth/.env.example services/auth/.env
+          cp services/auth/src/tests/.env.example services/auth/src/tests/.env
+          cp services/content/.env.example services/content/.env
+          cp services/content/tests/.env.example services/content/tests/.env
           cp services/etl/.env.example services/etl/.env
           cp services/metricks-api/.env.example services/metricks-api/.env
           cp services/metrics-etl/.env.example services/metrics-etl/.env
