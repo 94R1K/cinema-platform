@@ -43,7 +43,7 @@ jobs:
           cp services/auth/.env.example services/auth/.env
           cp services/auth/src/tests/functional/.env.example services/auth/src/tests/functional/.env
           cp services/content/.env.example services/content/.env
-          cp services/content/tests/functional/.env.exampleservices/content/tests/functional/.env.example
+          cp services/content/tests/functional/.env.example services/content/tests/functional/.env.example
           cp services/etl/.env.example services/etl/.env
           cp services/metricks-api/.env.example services/metricks-api/.env
           cp services/metrics-etl/.env.example services/metrics-etl/.env
