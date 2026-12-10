@@ -81,3 +81,23 @@ lines-after-imports = 2
 quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
+
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+exclude = [
+    "^env/",
+    "^\\.git/",
+    "^__pycache__/",
+    "^venv/",
+    "^\\.venv/",
+    "versions/",
+]
+
+[tool.pydantic-mypy]
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[[tool.mypy.overrides]]
+module = ["jose", "jose.*"]
+ignore_missing_imports = true

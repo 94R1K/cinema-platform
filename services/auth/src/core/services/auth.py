@@ -50,5 +50,5 @@ class OAuthServiceABC(ABC):
         """Получение ссылки для получения кода авторизации"""
 
     @abstractmethod
-    async def login(self, code: str, ip_address=None, user_agent=None) -> TokenPair:
+    async def login(self, *, code: str, ip_address=None, user_agent=None) -> TokenPair:
         """Вход в приложение через стороннюю авторизацию"""

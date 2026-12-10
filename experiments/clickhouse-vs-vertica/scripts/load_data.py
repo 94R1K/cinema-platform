@@ -2,7 +2,7 @@ import argparse
 import csv
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from io import StringIO
 from pathlib import Path
 
@@ -16,7 +16,7 @@ def load_clickhouse(path: Path, batch_size: int) -> int:
     """Загружает один CSV-файл в ClickHouse порциями через Native TCP."""
     client = connect("clickhouse")
     loaded = 0
-    
+
     try:
         batch: list[tuple[object, ...]] = []
         with path.open("r", encoding="utf-8", newline="") as file:
@@ -26,11 +26,11 @@ def load_clickhouse(path: Path, batch_size: int) -> int:
                     f"Некорректный заголовок CSV в {path.name}: "
                     f"ожидалось {list(COLUMNS)}, получено {reader.fieldnames}"
                 )
-            
+
             for row in reader:
                 event_time = datetime.strptime(
                     row["event_time"], "%Y-%m-%d %H:%M:%S.%f"
-                ).replace(tzinfo=timezone.utc)
+                ).replace(tzinfo=UTC)
                 batch.append(
                     (
                         int(row["event_id"]),
@@ -45,7 +45,7 @@ def load_clickhouse(path: Path, batch_size: int) -> int:
                         int(row["progress_percent"]),
                     )
                 )
-                
+
                 if len(batch) == batch_size:
                     client.execute(
                         f"INSERT INTO {TABLE} ({', '.join(COLUMNS)}) VALUES",
@@ -53,14 +53,14 @@ def load_clickhouse(path: Path, batch_size: int) -> int:
                     )
                     loaded += len(batch)
                     batch.clear()
-            
+
             if batch:
                 client.execute(
                     f"INSERT INTO {TABLE} ({', '.join(COLUMNS)}) VALUES",
                     batch,
                 )
                 loaded += len(batch)
-        
+
         return loaded
     finally:
         close_connection(client)
@@ -74,7 +74,7 @@ def load_vertica(path: Path, batch_size: int) -> int:
         f"COPY {TABLE} ({', '.join(COLUMNS)}) "
         "FROM STDIN DELIMITER ',' ENCLOSED BY '\"' ENFORCELENGTH ABORT ON ERROR"
     )
-    
+
     try:
         cursor = connection.cursor()
         try:
@@ -86,7 +86,7 @@ def load_vertica(path: Path, batch_size: int) -> int:
                         f"Некорректный заголовок CSV в {path.name}: "
                         f"ожидалось {list(COLUMNS)}, получено {header}"
                     )
-                
+
                 batch: list[list[str]] = []
                 for row in reader:
                     if len(row) != len(COLUMNS):
@@ -95,28 +95,26 @@ def load_vertica(path: Path, batch_size: int) -> int:
                             f"строка {reader.line_num}: ожидалось {len(COLUMNS)}, "
                             f"получено {len(row)}"
                         )
-                    
+
                     batch.append(row)
                     if len(batch) == batch_size:
                         buffer = StringIO()
-                        csv.writer(buffer, lineterminator="\n").writerows(
-                            batch
-                        )
+                        csv.writer(buffer, lineterminator="\n").writerows(batch)
                         buffer.seek(0)
                         cursor.copy(copy_query, buffer)
                         loaded += len(batch)
                         batch.clear()
-                
+
                 if batch:
                     buffer = StringIO()
                     csv.writer(buffer, lineterminator="\n").writerows(batch)
                     buffer.seek(0)
                     cursor.copy(copy_query, buffer)
                     loaded += len(batch)
-        
+
         finally:
             cursor.close()
-        
+
         return loaded
     except Exception:
         connection.rollback()
@@ -137,9 +135,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Загрузка одинаковых CSV в ClickHouse или Vertica"
     )
-    parser.add_argument(
-        "--engine", choices=("clickhouse", "vertica"), required=True
-    )
+    parser.add_argument("--engine", choices=("clickhouse", "vertica"), required=True)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument(
         "--batch-size",
@@ -149,25 +145,22 @@ def main() -> None:
     )
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     args = parser.parse_args()
-    
+
     if args.workers < 1 or args.batch_size < 1:
         raise SystemExit("workers и batch-size должны быть больше нуля")
-    
+
     ensure_result_dirs()
     files = sorted(args.data_dir.glob("part-*.csv"))
     if not files:
         raise SystemExit(
-            f"Не найдены CSV-файлы в {args.data_dir}. "
-            "Сначала запусти generate_data.py"
+            f"Не найдены CSV-файлы в {args.data_dir}. Сначала запусти generate_data.py"
         )
-    
+
     total_rows = 0
     started = time.perf_counter()
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
         futures = {
-            executor.submit(
-                load_file, args.engine, path, args.batch_size
-            ): path
+            executor.submit(load_file, args.engine, path, args.batch_size): path
             for path in files
         }
         for future in as_completed(futures):
@@ -175,12 +168,12 @@ def main() -> None:
             rows = future.result()
             total_rows += rows
             print(f"{args.engine}: {path.name}: загружено {rows:,} строк")
-    
+
     elapsed = time.perf_counter() - started
     rows_per_second = total_rows / elapsed if elapsed else 0
     output = RAW_RESULTS_DIR / "load_results.csv"
     write_header = not output.exists() or output.stat().st_size == 0
-    
+
     with output.open("a", encoding="utf-8", newline="") as file:
         fieldnames = [
             "engine",
@@ -203,7 +196,7 @@ def main() -> None:
                 "rows_per_second": round(rows_per_second, 2),
             }
         )
-    
+
     print(
         f"Итого: {total_rows:,} строк за {elapsed:.2f} сек. "
         f"({rows_per_second:,.0f} строк/сек.)"

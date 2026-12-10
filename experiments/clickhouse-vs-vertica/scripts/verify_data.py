@@ -1,7 +1,7 @@
 import argparse
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from db import connect, close_connection
+from db import close_connection, connect
 
 CHECK_SQL = """
     SELECT
@@ -20,15 +20,13 @@ def get_engine_stats(engine: str) -> tuple[object, ...]:
         if engine == "clickhouse":
             rows = connection.execute(CHECK_SQL)
             return rows[0]
-        
+
         cursor = connection.cursor()
         try:
             cursor.execute(CHECK_SQL)
             result = cursor.fetchone()
             if result is None:
-                raise RuntimeError(
-                    f"{engine}: запрос проверки не вернул строку"
-                )
+                raise RuntimeError(f"{engine}: запрос проверки не вернул строку")
             return result
         finally:
             cursor.close()
@@ -40,7 +38,7 @@ def normalize_result(result: tuple[object, ...]) -> tuple[object, ...]:
     normalized: list[object] = []
     for value in result:
         if isinstance(value, datetime) and value.tzinfo is not None:
-            value = value.astimezone(timezone.utc).replace(tzinfo=None)
+            value = value.astimezone(UTC).replace(tzinfo=None)
         normalized.append(value)
     return tuple(normalized)
 
@@ -51,10 +49,8 @@ def main() -> None:
         "--engine", choices=("clickhouse", "vertica", "both"), default="both"
     )
     args = parser.parse_args()
-    engines = ("clickhouse", "vertica") if args.engine == "both" else (
-        args.engine,
-    )
-    
+    engines = ("clickhouse", "vertica") if args.engine == "both" else (args.engine,)
+
     results: dict[str, tuple[object, ...]] = {}
     for engine in engines:
         result = normalize_result(get_engine_stats(engine))
@@ -63,7 +59,7 @@ def main() -> None:
             f"{engine}: rows={result[0]}, event_id_sum={result[1]}, "
             f"watch_seconds_sum={result[2]}, min={result[3]}, max={result[4]}"
         )
-    
+
     if len(results) == 2:
         clickhouse_result = results["clickhouse"]
         vertica_result = results["vertica"]

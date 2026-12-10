@@ -1,5 +1,6 @@
 from collections import defaultdict
 from dataclasses import dataclass
+from typing import Any, cast
 from uuid import UUID
 
 import psycopg
@@ -14,10 +15,10 @@ from psycopg.sql import SQL, Literal
 class PostgresReader:
     postgres: PostgresClient
 
-    @backoff(
+    @backoff(  # type: ignore[misc]
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda enricher: enricher.postgres.reconnect(),
+        reconnect=lambda enricher: enricher.postgres.reconnect(),  # type: ignore
     )
     def get_persons(
         self,
@@ -40,14 +41,14 @@ class PostgresReader:
             WHERE pfw.person_id IN ({person_ids});
             """
         ).format(
-            person_ids=SQL(", ").join(
-                Literal(person_id) for person_id in person_ids
-            ),
+            person_ids=SQL(", ").join(Literal(person_id) for person_id in person_ids),
         )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
-        persons = defaultdict(
+        persons: dict[UUID, dict[str, Any]] = defaultdict(
             lambda: {
                 "full_name": "",
                 "films": defaultdict(list),

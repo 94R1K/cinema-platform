@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any, cast
 from uuid import UUID
 
 import psycopg
@@ -21,10 +22,10 @@ class ChangedGenres:
 class PostgresProducer:
     postgres: PostgresClient
 
-    @backoff(
+    @backoff(  # type: ignore[misc]
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda producer: producer.postgres.reconnect(),
+        reconnect=lambda producer: producer.postgres.reconnect(),  # type: ignore
     )
     def extract(
         self,
@@ -95,7 +96,9 @@ class PostgresProducer:
                 batch_size=Literal(settings.batch_size),
             )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         if not rows:
             return [], checkpoint
@@ -156,7 +159,9 @@ class PostgresProducer:
                 batch_size=Literal(settings.batch_size),
             )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         if not rows:
             return [], checkpoint
@@ -192,6 +197,8 @@ class PostgresProducer:
             ),
         )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         return [row["genre_id"] for row in rows]

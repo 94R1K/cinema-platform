@@ -33,7 +33,9 @@ class PermissionRepository(PermissionRepositoryABC):
             PermissionRead.model_validate(perm) for perm in permissions.scalars().all()
         ]
 
-    async def get_permissions_by_role_id(self, role_id: UUID) -> PermissionRead:
+    async def get_permissions_by_role_id(
+        self, role_id: UUID
+    ) -> list[PermissionRead] | None:
         stmt = (
             select(Role)
             .where(Role.id == role_id)
@@ -48,10 +50,12 @@ class PermissionRepository(PermissionRepositoryABC):
             else None
         )
 
-    async def get_permissions_by_user_id(self, user_id: UUID) -> list[PermissionRead]:
+    async def get_permissions_by_user_id(
+        self, user_id: UUID
+    ) -> list[PermissionRead] | None:
         user = await self._session.get(User, user_id)
         if user is None:
-            return user
+            return None
 
         if user.is_superuser:
             stmt = select(Permission).order_by(Permission.code)

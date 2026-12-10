@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 from backoff.decorator import backoff
 from core.config import settings
@@ -18,15 +19,15 @@ logger = logging.getLogger(__name__)
 class ElasticsearchLoader:
     elasticsearch: ElasticsearchClient
 
-    @backoff(
+    @backoff(  # type: ignore[misc]
         start_sleep_time=settings.backoff_seconds,
         exceptions=(
             ElasticConnectionError,
             ElasticConnectionTimeout,
         ),
-        reconnect=lambda loader: loader.elasticsearch.reconnect(),
+        reconnect=lambda loader: loader.elasticsearch.reconnect(),  # type: ignore
     )
-    def load[T](self, documents: list[T]) -> None:
+    def load[T](self, documents: list[Any]) -> None:
         if not documents:
             return
 

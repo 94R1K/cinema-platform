@@ -29,7 +29,7 @@ class PostgresClient:
 
         return cls(
             connection=connection,
-            cursor=connection.cursor(),
+            cursor=psycopg.ClientCursor(connection),
         )
 
     def reconnect(self) -> None:
@@ -37,7 +37,7 @@ class PostgresClient:
             self.connection.close()
 
         self.connection = self._create_connection()
-        self.cursor = self.connection.cursor()
+        self.cursor = psycopg.ClientCursor(self.connection)
 
     def close(self) -> None:
         self.connection.close()

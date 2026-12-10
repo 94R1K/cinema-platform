@@ -29,3 +29,23 @@ line-length = 88
 [tool.ruff.lint]
 select = ["A", "B", "E", "F", "I", "RUF", "UP"]
 ignore = ["RUF001", "RUF002", "RUF003"]
+
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+exclude = [
+    "^env/",
+    "^\\.git/",
+    "^__pycache__/",
+    "^venv/",
+    "^\\.venv/",
+    "versions/",
+]
+
+[tool.pydantic-mypy]
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[[tool.mypy.overrides]]
+module = ["jose", "jose.*", "aiokafka", "aiokafka.*"]
+ignore_missing_imports = true

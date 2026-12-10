@@ -16,7 +16,7 @@ class PostgresReader:
     @backoff(
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda enricher: enricher.postgres.reconnect(),
+        reconnect=lambda enricher: enricher.postgres.reconnect(),  # type: ignore
     )
     def get_genres(
         self,
@@ -37,14 +37,9 @@ class PostgresReader:
             WHERE gfw.genre_id IN ({genre_ids});
             """
         ).format(
-            genre_ids=SQL(", ").join(
-                Literal(genre_id) for genre_id in genre_ids
-            ),
+            genre_ids=SQL(", ").join(Literal(genre_id) for genre_id in genre_ids),
         )
 
         rows = self.postgres.cursor.execute(query).fetchall()
 
-        return [
-            Genre.model_validate(row)
-            for row in rows
-        ]
+        return [Genre.model_validate(row) for row in rows]

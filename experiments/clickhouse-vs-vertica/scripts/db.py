@@ -2,7 +2,6 @@ from typing import Any
 
 import vertica_python
 from clickhouse_driver import Client
-
 from config import clickhouse_config, vertica_config
 
 
@@ -24,17 +23,19 @@ def close_connection(connection: Any) -> None:
             connection.disconnect_connection()
         else:
             connection.close()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
 
 def execute(
-    engine: str, connection: Any, sql: str,
+    engine: str,
+    connection: Any,
+    sql: str,
 ) -> tuple[list[tuple[Any, ...]], int]:
     if engine == "clickhouse":
         rows = list(connection.execute(sql))
         return rows, len(rows)
-    
+
     cursor = connection.cursor()
     try:
         cursor.execute(sql)

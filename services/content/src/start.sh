@@ -3,7 +3,7 @@
 set -eu
 
 echo "Applying database migrations..."
-alembic upgrade head
+# alembic upgrade head
 
 echo "Starting Content API..."
 exec "$@"

@@ -110,7 +110,7 @@ async def update_role(
     role_id: UUID,
     data: Annotated[RoleUpdate, Body()],
     service: RoleServiceDependency,
-) -> RoleRead:
+) -> RoleRead | None:
     return await service.update_role_by_id(role_id=role_id, role=data)
 
 
@@ -155,7 +155,7 @@ async def add_role_permissions(
     role_id: UUID,
     payload: RolePermissionsAssign,
     service: RoleServiceDependency,
-) -> RoleRead:
+) -> RoleRead | None:
     return await service.add_permissions(role_id, payload.permission_codes)
 
 
@@ -177,7 +177,7 @@ async def remove_role_permission(
     role_id: UUID,
     permission_id: UUID,
     service: RoleServiceDependency,
-) -> RoleRead:
+) -> RoleRead | None:
     return await service.remove_permission(role_id, permission_id)
 
 

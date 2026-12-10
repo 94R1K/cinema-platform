@@ -234,6 +234,8 @@ async def create_login_history(postgres_client: Pool):
                 ip_address,
                 user_agent,
             )
+        if row is None:
+            raise RuntimeError("Не удалось создать запись в login_history")
 
         return {
             "id": row["id"],

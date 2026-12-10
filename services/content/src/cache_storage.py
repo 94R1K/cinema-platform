@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 
 logger = logging.getLogger(__name__)
 
+
 class CacheStorage(ABC):
     @abstractmethod
     async def get(self, key: str) -> str | None:
@@ -23,15 +24,17 @@ class RedisStorage(CacheStorage):
 
     async def get(self, key: str) -> str | None:
         try:
-            return await self.client.get(key)
+            value = await self.client.get(key)
+            if isinstance(value, bytes):
+                value = value.decode("utf-8")
+            return value
         except RedisError:
             logger.warning(
-                "Redis cache read failed. "
-                "Calling the original function. "
-                "Cache key: %s",
+                "Redis cache read failed. Calling the original function. Cache key: %s",
                 key,
                 exc_info=True,
             )
+            return None
 
     async def set(self, key: str, value: str, ex: int | None = None) -> None:
         try:

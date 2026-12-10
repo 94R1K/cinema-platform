@@ -4,6 +4,8 @@ from schemas import OAuthUserCreate
 
 
 class OAuthProviderABC(ABC):
+    name = "oauthprovider"
+
     @abstractmethod
     async def get_user_info(self, code) -> OAuthUserCreate:
         """Получить информацию о стороннем пользователе"""

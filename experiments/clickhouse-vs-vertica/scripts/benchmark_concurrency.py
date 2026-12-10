@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from config import RAW_RESULTS_DIR, ensure_result_dirs
-from db import connect, close_connection, execute
+from db import close_connection, connect, execute
 from queries import QUERIES
 
 
@@ -14,8 +14,7 @@ def percentile(values: list[float], percent: float) -> float:
     if not values:
         return 0.0
     ordered = sorted(values)
-    return ordered[
-        min(int(round((len(ordered) - 1) * percent)), len(ordered) - 1)]
+    return ordered[min(round((len(ordered) - 1) * percent), len(ordered) - 1)]
 
 
 def run_test(engine: str, clients: int, warmup: int, duration: int) -> None:
@@ -24,7 +23,7 @@ def run_test(engine: str, clients: int, warmup: int, duration: int) -> None:
     lock = threading.Lock()
     metrics: list[dict[str, object]] = []
     query_items = list(QUERIES.items())
-    
+
     def worker(worker_id: int) -> None:
         connection = connect(engine)
         try:
@@ -56,10 +55,8 @@ def run_test(engine: str, clients: int, warmup: int, duration: int) -> None:
                     time.sleep(0.1)
         finally:
             close_connection(connection)
-    
-    print(
-        f"{engine}: клиентов={clients}, прогрев={warmup}s, замер={duration}s"
-    )
+
+    print(f"{engine}: клиентов={clients}, прогрев={warmup}s, замер={duration}s")
     with ThreadPoolExecutor(max_workers=clients) as pool:
         futures = [pool.submit(worker, index) for index in range(clients)]
         time.sleep(warmup)
@@ -71,9 +68,8 @@ def run_test(engine: str, clients: int, warmup: int, duration: int) -> None:
         for future in futures:
             future.result()
     elapsed = time.perf_counter() - start
-    
-    successful = [float(row["elapsed_ms"]) for row in metrics if
-                  not row["error"]]
+
+    successful = [float(row["elapsed_ms"]) for row in metrics if not row["error"]]
     errors = sum(1 for row in metrics if row["error"])
     qps = len(successful) / elapsed if elapsed else 0
     attempted_qps = len(metrics) / elapsed if elapsed else 0
@@ -90,17 +86,22 @@ def run_test(engine: str, clients: int, warmup: int, duration: int) -> None:
         "p95_ms": round(percentile(successful, 0.95), 3),
         "max_ms": round(max(successful), 3) if successful else 0,
     }
-    
+
     raw_path = RAW_RESULTS_DIR / f"raw_concurrency_{engine}_{clients}.csv"
     with raw_path.open("w", encoding="utf-8", newline="") as file:
         fields = [
-            "engine", "clients", "worker_id", "query", "elapsed_ms",
-            "rows_returned", "error"
+            "engine",
+            "clients",
+            "worker_id",
+            "query",
+            "elapsed_ms",
+            "rows_returned",
+            "error",
         ]
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         writer.writerows(metrics)
-    
+
     summary_path = RAW_RESULTS_DIR / f"summary_concurrency_{engine}.csv"
     write_header = not summary_path.exists()
     with summary_path.open("a", encoding="utf-8", newline="") as file:
@@ -108,9 +109,7 @@ def run_test(engine: str, clients: int, warmup: int, duration: int) -> None:
         if write_header:
             writer.writeheader()
         writer.writerow(summary)
-    print(
-        f"{engine}: QPS={qps:.2f}, P95={summary['p95_ms']} ms, errors={errors}"
-    )
+    print(f"{engine}: QPS={qps:.2f}, P95={summary['p95_ms']} ms, errors={errors}")
 
 
 def main() -> None:
@@ -118,24 +117,16 @@ def main() -> None:
     parser.add_argument(
         "--engine", choices=("clickhouse", "vertica", "both"), default="both"
     )
-    parser.add_argument(
-        "--clients", type=int, nargs="+", default=[1, 4, 8, 16]
-    )
+    parser.add_argument("--clients", type=int, nargs="+", default=[1, 4, 8, 16])
     parser.add_argument("--warmup", type=int, default=10)
     parser.add_argument("--duration", type=int, default=30)
     args = parser.parse_args()
-    if any(
-        value < 1 for value in args.clients
-    ) or args.warmup < 0 or args.duration < 1:
+    if any(value < 1 for value in args.clients) or args.warmup < 0 or args.duration < 1:
         raise SystemExit("Некорректные параметры нагрузки")
     ensure_result_dirs()
-    engines = ("clickhouse", "vertica") if args.engine == "both" else (
-        args.engine,
-    )
+    engines = ("clickhouse", "vertica") if args.engine == "both" else (args.engine,)
     for engine in engines:
-        (RAW_RESULTS_DIR / f"summary_concurrency_{engine}.csv").unlink(
-            missing_ok=True
-        )
+        (RAW_RESULTS_DIR / f"summary_concurrency_{engine}.csv").unlink(missing_ok=True)
         for clients in args.clients:
             run_test(engine, clients, args.warmup, args.duration)
 

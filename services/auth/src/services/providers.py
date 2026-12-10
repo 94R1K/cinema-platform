@@ -26,12 +26,14 @@ class YandexOAuthProvider(OAuthProviderABC):
     async def get_user_info(self, code) -> OAuthUserCreate:
         tokens = await self._oauth_token_service.get_tokens(code)
         if tokens.get("error"):
-            raise InvalidCredentialsError(tokens.get("error_description"))
+            raise InvalidCredentialsError(
+                tokens.get("error_description", "error with token")
+            )
 
         if not tokens.get("access_token"):
             raise InvalidCredentialsError("empty token")
 
-        return await self._oauth_token_service.get_user_info(tokens.get("access_token"))
+        return await self._oauth_token_service.get_user_info(tokens["access_token"])
 
     def get_login_url(self, state: str) -> str:
         return f"{self._code_url}?response_type=code&client_id={self._client_id}&state={state}"

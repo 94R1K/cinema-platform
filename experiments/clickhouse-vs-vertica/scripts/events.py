@@ -1,5 +1,5 @@
 import random
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 
 COUNTRIES = ("RU", "US", "DE", "FR", "GB", "BR", "IN", "JP", "CA", "NL")
 DEVICES = ("web", "mobile", "tv", "tablet")
@@ -14,23 +14,21 @@ def make_event(
     days: int,
 ) -> tuple[object, ...]:
     seconds_from_start = rng.randrange(days * 24 * 60 * 60)
-    event_dt = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
-    event_dt += timedelta(
-        seconds=seconds_from_start, milliseconds=rng.randrange(1000)
-    )
+    event_dt = datetime.combine(start_date, time.min, tzinfo=UTC)
+    event_dt += timedelta(seconds=seconds_from_start, milliseconds=rng.randrange(1000))
     event_type = rng.choices(EVENT_TYPES, weights=EVENT_WEIGHTS, k=1)[0]
-    
+
     if event_type == "complete":
         progress = 100
     elif event_type == "start":
         progress = rng.randint(0, 15)
     else:
         progress = rng.randint(1, 99)
-    
+
     watch_seconds = rng.randint(5, 7200)
     if event_type == "complete":
         watch_seconds = rng.randint(1200, 7200)
-    
+
     return (
         event_id,
         event_dt.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],

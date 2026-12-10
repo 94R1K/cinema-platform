@@ -18,11 +18,11 @@ async_session_maker: async_sessionmaker[AsyncSession] = async_sessionmaker(
 
 
 class PostgresDatabase(PostgresDatabaseABC):
-    async def get_films(self) -> list[Any]:
+    async def get_films(self) -> list[Any]:  # type: ignore[return-value, empty-body]
         ...
 
-    async def get_persons(self) -> list[Any]:
+    async def get_persons(self) -> list[Any]:  # type: ignore[return-value, empty-body]
         ...
 
-    async def get_genres(self) -> list[Any]:
+    async def get_genres(self) -> list[Any]:  # type: ignore[return-value, empty-body]
         ...

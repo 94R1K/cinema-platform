@@ -22,7 +22,7 @@ def configure_tracer(
     resource = Resource.create({"service.name": "auth-service"})
 
     trace.set_tracer_provider(TracerProvider(resource=resource, sampler=sampler))
-    trace.get_tracer_provider().add_span_processor(
+    trace.get_tracer_provider().add_span_processor(  # type: ignore[attr-defined]
         BatchSpanProcessor(
             OTLPSpanExporter(
                 endpoint=f"{jaeger_host}:{jaeger_port}",
@@ -30,7 +30,7 @@ def configure_tracer(
             )
         )
     )
-    trace.get_tracer_provider().add_span_processor(
+    trace.get_tracer_provider().add_span_processor(  # type: ignore[attr-defined]
         BatchSpanProcessor(ConsoleSpanExporter())
     )
 

@@ -8,7 +8,7 @@ from core.services.schemas import ServiceGenreModel
 
 if TYPE_CHECKING:
     from cache import Cache
-    from core.database import ElasticSearchDatabaseABC
+    from core.database import GenreRepository
     from core.services.schemas import ServiceGenreFilters
 
 
@@ -17,7 +17,7 @@ class GenreService(GenreServiceABC):
 
     def __init__(
         self,
-        elastic_search_database: ElasticSearchDatabaseABC,
+        elastic_search_database: GenreRepository,
         cache: Cache,
     ) -> None:
         self._database = elastic_search_database
@@ -28,7 +28,7 @@ class GenreService(GenreServiceABC):
         filters: ServiceGenreFilters,
     ) -> list[ServiceGenreModel]:
         genres_from_db = await self._cache.call(
-            func = self._database.get_genres,
+            func=self._database.get_genres,
             result_type=list[ElasticSearchGenreModel],
             filters=filters.to_elasticsearch_filters(),
         )

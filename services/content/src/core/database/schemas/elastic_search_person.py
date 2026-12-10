@@ -7,6 +7,7 @@ class ElasticSearchPersonFilmsModel(BaseModel):
     id: UUID
     roles: list[str]
 
+
 class ElasticSearchPersonModel(BaseModel):
     """Модель персоны."""
 

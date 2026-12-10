@@ -2,7 +2,7 @@ import argparse
 import csv
 
 from config import RAW_RESULTS_DIR, ensure_result_dirs
-from db import connect, close_connection
+from db import close_connection, connect
 
 CH_SQL = """
     SELECT
@@ -39,7 +39,7 @@ def fetch_storage_stats(engine: str) -> list[dict[str, int | str]]:
                 rows = cursor.fetchall()
             finally:
                 cursor.close()
-        
+
         result: list[dict[str, int | str]] = []
         for table_name, rows_count, disk_size_bytes in rows:
             size_bytes = int(disk_size_bytes or 0)
@@ -67,19 +67,15 @@ def main() -> None:
         default="both",
     )
     args = parser.parse_args()
-    
+
     ensure_result_dirs()
-    engines = ("clickhouse", "vertica") if args.engine == "both" else (
-        args.engine,
-    )
-    
+    engines = ("clickhouse", "vertica") if args.engine == "both" else (args.engine,)
+
     stats: list[dict[str, int | str]] = []
     for engine in engines:
         engine_stats = fetch_storage_stats(engine)
         if not engine_stats:
-            print(
-                f"{engine}: таблица benchmark.watch_events не найдена или пуста"
-            )
+            print(f"{engine}: таблица benchmark.watch_events не найдена или пуста")
             continue
         stats.extend(engine_stats)
         for row in engine_stats:
@@ -88,7 +84,7 @@ def main() -> None:
                 f"rows={row['rows_count']:,}, "
                 f"disk={row['disk_size_mib']:.2f} MiB"
             )
-    
+
     output = RAW_RESULTS_DIR / "storage_stats.csv"
     fieldnames = [
         "engine",
@@ -101,7 +97,7 @@ def main() -> None:
         writer = csv.DictWriter(file, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(stats)
-    
+
     print(f"Результаты сохранены в {output}")
 
 

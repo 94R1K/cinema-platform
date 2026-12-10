@@ -4,7 +4,7 @@ import statistics
 import time
 
 from config import RAW_RESULTS_DIR, ensure_result_dirs
-from db import connect, close_connection, execute
+from db import close_connection, connect, execute
 from queries import QUERIES
 
 
@@ -12,7 +12,7 @@ def percentile(values: list[float], percent: float) -> float:
     if not values:
         return 0.0
     ordered = sorted(values)
-    index = min(int(round((len(ordered) - 1) * percent)), len(ordered) - 1)
+    index = min(round((len(ordered) - 1) * percent), len(ordered) - 1)
     return ordered[index]
 
 
@@ -22,18 +22,17 @@ def run_engine(engine: str, repeats: int, output_name: str) -> None:
     summary_rows: list[dict[str, object]] = []
     try:
         for query_name, sql in QUERIES.items():
-            execute(
-                engine, connection, sql
-            )  # Прогрев кэшей и компиляция плана.
+            execute(engine, connection, sql)  # Прогрев кэшей и компиляция плана.
             samples: list[float] = []
             for iteration in range(1, repeats + 1):
                 started = time.perf_counter()
-                result, rows_count = execute(engine, connection, sql)
+                _, rows_count = execute(engine, connection, sql)
                 elapsed_ms = (time.perf_counter() - started) * 1000
                 samples.append(elapsed_ms)
                 raw_rows.append(
                     {
-                        "engine": engine, "query": query_name,
+                        "engine": engine,
+                        "query": query_name,
                         "iteration": iteration,
                         "elapsed_ms": round(elapsed_ms, 3),
                         "rows_returned": rows_count,
@@ -57,7 +56,7 @@ def run_engine(engine: str, repeats: int, output_name: str) -> None:
             )
     finally:
         close_connection(connection)
-    
+
     raw_path = RAW_RESULTS_DIR / output_name
     summary_path = RAW_RESULTS_DIR / output_name.replace("raw_", "summary_")
     with raw_path.open("w", encoding="utf-8", newline="") as file:
@@ -80,9 +79,7 @@ def main() -> None:
     if args.repeats < 1:
         raise SystemExit("repeats должен быть больше нуля")
     ensure_result_dirs()
-    engines = ("clickhouse", "vertica") if args.engine == "both" else (
-        args.engine,
-    )
+    engines = ("clickhouse", "vertica") if args.engine == "both" else (args.engine,)
     for engine in engines:
         run_engine(engine, args.repeats, f"raw_queries_{engine}.csv")
 

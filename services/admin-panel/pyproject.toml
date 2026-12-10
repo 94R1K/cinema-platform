@@ -85,3 +85,25 @@ lines-after-imports = 2
 quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
+
+
+[tool.mypy]
+plugins = ["mypy_django_plugin.main"]
+
+exclude = [
+    "^env/",
+    "^\\.git/",
+    "^__pycache__/",
+    "^venv/",
+    "^\\.venv/",
+    "migrations/",
+    "^manage\\.py$",
+    "^asgi\\.py$",
+    "^wsgi\\.py$",
+]
+
+follow_untyped_imports = true
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings"

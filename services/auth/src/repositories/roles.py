@@ -29,12 +29,12 @@ class RoleRepository(RoleRepositoryABC):
         roles = await self._session.execute(query)
         return [RoleRead.model_validate(role) for role in roles.scalars().all()]
 
-    async def get_role_by_id(self, role_id: UUID) -> RoleRead:
+    async def get_role_by_id(self, role_id: UUID) -> RoleRead | None:
         """Получить роль по идентификатору"""
         role = await self._session.get(Role, role_id)
         return RoleRead.model_validate(role) if role else None
 
-    async def get_role_by_name(self, role_name: str) -> RoleRead:
+    async def get_role_by_name(self, role_name: str | None) -> RoleRead | None:
         query = select(Role).where(Role.name == role_name)
         return await self._session.scalar(query)
 
@@ -62,7 +62,7 @@ class RoleRepository(RoleRepositoryABC):
 
     async def update_role_by_id(
         self, role_id: UUID, role_to_update: RoleUpdate
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         """Обновить роль по идентификатору"""
         role = await self._session.get(Role, role_id)
         if role is None:
@@ -95,13 +95,13 @@ class RoleRepository(RoleRepositoryABC):
 
     async def add_permissions_to_role(
         self, role_id: UUID, permission_codes: list[str]
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         role = await self._session.get(Role, role_id)
         if role is None:
             raise NotFoundError(f"Role {role_id} not found")
 
         if not permission_codes:
-            return await self._get_role_with_permissions(role_id)
+            return RoleRead.model_validate(role)
 
         perms_res = await self._session.execute(
             select(Permission.id, Permission.code).where(
@@ -136,7 +136,7 @@ class RoleRepository(RoleRepositoryABC):
 
     async def remove_permission_from_role(
         self, role_id: UUID, permission_id: UUID
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         role = await self._session.get(Role, role_id)
         if role is None:
             raise NotFoundError(f"Role {role_id} not found")
