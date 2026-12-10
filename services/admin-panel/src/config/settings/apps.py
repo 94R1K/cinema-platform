@@ -7,7 +7,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "corsheaders",
-
     # Project
     "users.apps.UsersConfig",
     "movies",

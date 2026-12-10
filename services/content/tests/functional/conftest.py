@@ -20,11 +20,7 @@ INDEXES = [
 ]
 
 
-@pytest_asyncio.fixture(
-    scope="session",
-    loop_scope="session",
-    autouse=True
-)
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def prepare_elasticsearch(es_client):
 
     await es_client.cluster.health(
@@ -56,7 +52,9 @@ async def client_session():
 )
 async def es_client():
     async with AsyncElasticsearch(
-        hosts=[settings.elasticsearch_url, ],
+        hosts=[
+            settings.elasticsearch_url,
+        ],
         verify_certs=False,
     ) as client:
         yield client

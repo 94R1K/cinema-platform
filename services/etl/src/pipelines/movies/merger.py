@@ -12,7 +12,6 @@ from models.film_work import (
 
 
 class FilmWorkMerger:
-
     @staticmethod
     def merge(
         film_works: list[FilmWorkEnricherModel],
@@ -20,12 +19,8 @@ class FilmWorkMerger:
         genres: list[GenreFilmWorkEnricherModel],
     ) -> list[MergedFilmWorkModel]:
 
-        persons_by_film_work: dict[
-            UUID, list[PersonModel]
-        ] = defaultdict(list)
-        genres_by_film_work: dict[
-            UUID, list[GenreModel]
-        ] = defaultdict(list)
+        persons_by_film_work: dict[UUID, list[PersonModel]] = defaultdict(list)
+        genres_by_film_work: dict[UUID, list[GenreModel]] = defaultdict(list)
 
         for person in persons:
             persons_by_film_work[person.film_work_id].append(
@@ -38,10 +33,7 @@ class FilmWorkMerger:
 
         for genre in genres:
             genres_by_film_work[genre.film_work_id].append(
-                GenreModel(
-                    id=genre.id,
-                    name=genre.name
-                )
+                GenreModel(id=genre.id, name=genre.name)
             )
 
         result: list[MergedFilmWorkModel] = []

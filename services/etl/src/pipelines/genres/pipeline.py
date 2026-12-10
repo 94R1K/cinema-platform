@@ -20,12 +20,8 @@ class GenresPipeline:
 
     def run_once(self) -> None:
         changed: ChangedGenres = self.producer.extract(
-            genre_checkpoint=self.state.get_checkpoint(
-                StateKey.GENRES_GENRE
-            ),
-            film_work_checkpoint=self.state.get_checkpoint(
-                StateKey.GENRES_FILM_WORK
-            ),
+            genre_checkpoint=self.state.get_checkpoint(StateKey.GENRES_GENRE),
+            film_work_checkpoint=self.state.get_checkpoint(StateKey.GENRES_FILM_WORK),
         )
 
         genres: list[Genre] = self.reader.get_genres(changed.genre_ids)

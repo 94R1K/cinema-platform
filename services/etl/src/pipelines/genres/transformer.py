@@ -4,9 +4,11 @@ from pipelines.common.base_transformer import BaseElasticTransformer
 
 
 class GenreTransformer(
-    BaseElasticTransformer[Genre, ElasticGenreDocumentModel,],
+    BaseElasticTransformer[
+        Genre,
+        ElasticGenreDocumentModel,
+    ],
 ):
-
     def transform(self, genre: Genre) -> ElasticGenreDocumentModel:
         return ElasticGenreDocumentModel(
             index="genres",

@@ -9,7 +9,7 @@ from tests.core.settings import settings
 async def test_genres(client_session):
     """Тест получения списка жанров."""
 
-    url = settings.service_url + '/api/v1/genres'
+    url = settings.service_url + "/api/v1/genres"
     async with client_session.get(url) as response:
         body = await response.json()
         status = response.status
@@ -22,7 +22,7 @@ async def test_genres(client_session):
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_genres_get_redis(client_session, redis_client):
-    url = settings.service_url + '/api/v1/genres?page_size=50&page_number=1'
+    url = settings.service_url + "/api/v1/genres?page_size=50&page_number=1"
     async with client_session.get(url) as response:
         await response.json()
 

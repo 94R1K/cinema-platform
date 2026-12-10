@@ -4,9 +4,11 @@ from pipelines.common.base_transformer import BaseElasticTransformer
 
 
 class PersonTransformer(
-    BaseElasticTransformer[Person, ElasticPersonDocumentModel,],
+    BaseElasticTransformer[
+        Person,
+        ElasticPersonDocumentModel,
+    ],
 ):
-
     def transform(self, person: Person) -> ElasticPersonDocumentModel:
         return ElasticPersonDocumentModel(
             index="persons",

@@ -29,55 +29,118 @@ async def assert_films_response(
 
 
 @pytest.mark.parametrize(
-    ("parameter", "expected_answer", ),
+    (
+        "parameter",
+        "expected_answer",
+    ),
     [
         (
-            {"sort": "-imdb_rating", },
-            {"status": 200, "length": 50, },
+            {
+                "sort": "-imdb_rating",
+            },
+            {
+                "status": 200,
+                "length": 50,
+            },
         ),
         (
-            {"sort": "imdb_rating", },
-            {"status": 200, "length": 50, },
+            {
+                "sort": "imdb_rating",
+            },
+            {
+                "status": 200,
+                "length": 50,
+            },
         ),
         (
-            {"sort": "-title", },
-            {"status": 200, "length": 50, },
+            {
+                "sort": "-title",
+            },
+            {
+                "status": 200,
+                "length": 50,
+            },
         ),
         (
-            {"sort": "title", },
-            {"status": 200, "length": 50, },
+            {
+                "sort": "title",
+            },
+            {
+                "status": 200,
+                "length": 50,
+            },
         ),
         (
-            {"sort": "--title", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "--title",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"sort": "TITLE", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "TITLE",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"sort": "title ", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "title ",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"sort": "0", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "0",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"sort": "1", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "1",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"sort": "-1", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "-1",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"sort": "", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"sort": "unknown_field", },
-            {"status": 422, "length": None, },
+            {
+                "sort": "unknown_field",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
     ],
 )
@@ -111,45 +174,79 @@ async def test_sort_parameter_films(
 
 
 @pytest.mark.parametrize(
-    ("parameter", "expected_answer", ),
+    (
+        "parameter",
+        "expected_answer",
+    ),
     [
         (
-            {"genre": "0f6b8f2a-91d4-4b77-8e23-5c6a9d1f4072", },
-            {"status": 200, "length": 50, },
+            {
+                "genre": "0f6b8f2a-91d4-4b77-8e23-5c6a9d1f4072",
+            },
+            {
+                "status": 200,
+                "length": 50,
+            },
         ),
         (
-            {"genre": "7f4c9e13-5a86-42b0-9d31-2e6a8c7054bf", },
-            {"status": 200, "length": 1, },
+            {
+                "genre": "7f4c9e13-5a86-42b0-9d31-2e6a8c7054bf",
+            },
+            {
+                "status": 200,
+                "length": 1,
+            },
         ),
         (
-            {"genre": "00000000-0000-0000-0000-000000000000", },
-            {"status": 200, "length": 0, },
+            {
+                "genre": "00000000-0000-0000-0000-000000000000",
+            },
+            {
+                "status": 200,
+                "length": 0,
+            },
         ),
-        (
-            {"genre": "0f6b8f2a-91d4"},
-            {"status": 422, "length": None}
-        ),
+        ({"genre": "0f6b8f2a-91d4"}, {"status": 422, "length": None}),
         (
             {"genre": "1"},
-            {"status": 422, "length": None, },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
             {"genre": "0"},
-            {"status": 422, "length": None, },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
             {"genre": "-1"},
-            {"status": 422, "length": None, },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"genre": "", },
-            {"status": 422, "length": None, },
+            {
+                "genre": "",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"genre": "not-uuid", },
-            {"status": 422, "length": None, },
+            {
+                "genre": "not-uuid",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
-    ]
+    ],
 )
 @pytest.mark.asyncio(loop_scope="session")
 async def test_genre_parameter_films(
@@ -167,45 +264,93 @@ async def test_genre_parameter_films(
 
 
 @pytest.mark.parametrize(
-    ("parameter", "expected_answer", ),
+    (
+        "parameter",
+        "expected_answer",
+    ),
     [
         (
-            {"page_size": "50", },
-            {"status": 200, "length": 50, },
+            {
+                "page_size": "50",
+            },
+            {
+                "status": 200,
+                "length": 50,
+            },
         ),
         (
-            {"page_size": "1", },
-            {"status": 200, "length": 1, },
+            {
+                "page_size": "1",
+            },
+            {
+                "status": 200,
+                "length": 1,
+            },
         ),
         (
-            {"page_size": "100", },
-            {"status": 200, "length": 100, },
+            {
+                "page_size": "100",
+            },
+            {
+                "status": 200,
+                "length": 100,
+            },
         ),
         (
-            {"page_size": "1.5", },
-            {"status": 422, "length": None, },
+            {
+                "page_size": "1.5",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_size": "101", },
-            {"status": 422, "length": None, },
+            {
+                "page_size": "101",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_size": "0", },
-            {"status": 422, "length": None, },
+            {
+                "page_size": "0",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_size": "-1", },
-            {"status": 422, "length": None, },
+            {
+                "page_size": "-1",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_size": "", },
-            {"status": 422, "length": None, },
+            {
+                "page_size": "",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_size": "not_an_integer", },
-            {"status": 422, "length": None, },
+            {
+                "page_size": "not_an_integer",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
-    ]
+    ],
 )
 @pytest.mark.asyncio(loop_scope="session")
 async def test_page_size_parameter_films(
@@ -223,37 +368,75 @@ async def test_page_size_parameter_films(
 
 
 @pytest.mark.parametrize(
-    ("parameters", "expected_answer", ),
+    (
+        "parameters",
+        "expected_answer",
+    ),
     [
         (
-            {"page_number": "1", },
-            {"status": 200, "length": 50, },
+            {
+                "page_number": "1",
+            },
+            {
+                "status": 200,
+                "length": 50,
+            },
         ),
         (
-            {"page_number": "200", },
-            {"status": 200, "length": 0, },
+            {
+                "page_number": "200",
+            },
+            {
+                "status": 200,
+                "length": 0,
+            },
         ),
         (
-            {"page_number": "201", },
-            {"status": 422, "length": None, },
+            {
+                "page_number": "201",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_number": "0", },
-            {"status": 422, "length": None, },
+            {
+                "page_number": "0",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_number": "-1", },
-            {"status": 422, "length": None, },
+            {
+                "page_number": "-1",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_number": "", },
-            {"status": 422, "length": None, },
+            {
+                "page_number": "",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
         (
-            {"page_number": "not_an_integer", },
-            {"status": 422, "length": None, },
+            {
+                "page_number": "not_an_integer",
+            },
+            {
+                "status": 422,
+                "length": None,
+            },
         ),
-    ]
+    ],
 )
 @pytest.mark.asyncio(loop_scope="session")
 async def test_page_number_parameter_films(
@@ -298,7 +481,9 @@ async def test_pagination_result_window(
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_get_all_films(client_session: ClientSession, ) -> None:
+async def test_get_all_films(
+    client_session: ClientSession,
+) -> None:
     """Тест получения всех фильмов."""
     page_size = 100
     page_number = 1
@@ -338,7 +523,9 @@ async def test_get_all_films(client_session: ClientSession, ) -> None:
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_get_films_default_params(client_session: ClientSession, ) -> None:
+async def test_get_films_default_params(
+    client_session: ClientSession,
+) -> None:
     """Тест получения фильмов с параметрами по умолчанию."""
     films = await assert_films_response(
         client_session,
@@ -357,7 +544,10 @@ async def test_get_films_default_params(client_session: ClientSession, ) -> None
 
 
 @pytest.mark.parametrize(
-    ("film_id", "expected_status", ),
+    (
+        "film_id",
+        "expected_status",
+    ),
     [
         (
             FILM_ID,
@@ -411,10 +601,7 @@ async def test_get_films_default_params_redis(
 
     assert len(films_redis) == 50
     normalize_films_redis = [
-        {
-            ("uuid" if key == "id" else key): value
-            for key, value in film.items()
-        }
+        {("uuid" if key == "id" else key): value for key, value in film.items()}
         for film in films_redis
     ]
     assert films == normalize_films_redis

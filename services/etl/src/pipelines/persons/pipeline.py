@@ -19,12 +19,8 @@ class PersonsPipeline:
 
     def run_once(self) -> None:
         changed = self.producer.extract(
-            person_checkpoint=self.state.get_checkpoint(
-                StateKey.PERSONS_PERSON
-            ),
-            film_work_checkpoint=self.state.get_checkpoint(
-                StateKey.PERSONS_FILM_WORK
-            ),
+            person_checkpoint=self.state.get_checkpoint(StateKey.PERSONS_PERSON),
+            film_work_checkpoint=self.state.get_checkpoint(StateKey.PERSONS_FILM_WORK),
         )
 
         persons = self.reader.get_persons(changed.person_ids)

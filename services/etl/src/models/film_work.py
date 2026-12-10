@@ -22,7 +22,7 @@ class FilmWorkEnricherModel(BaseModel):
 
 
 class PersonModel(FullNameEntityModel):
-    role: Literal['actor', 'director', 'writer']
+    role: Literal["actor", "director", "writer"]
 
 
 class PersonFilmWorkEnricherModel(PersonModel):
