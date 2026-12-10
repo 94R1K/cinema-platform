@@ -2,9 +2,9 @@ name: cinema-platform
 
 on:
   push:
-    branches: [ feat/add-ci ]
+    branches: [ main ]
   pull_request:
-    branches: [ feat/add-ci ]
+    branches: [ main ]
 jobs:
   ruff:
     runs-on: ubuntu-latest
