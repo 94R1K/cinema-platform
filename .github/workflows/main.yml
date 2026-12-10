@@ -48,4 +48,4 @@ jobs:
           poetry install --directory services/metrics-etl
           pip install django-stubs types-psycopg2
       - name: Run type check
-        run: poetry run make typecheck
+        run: make typecheck
