@@ -37,15 +37,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
             python-version: "3.12" 
+      - name: Install Poetry
+        run: pip install poetry
       - name: Install dependencies
         run: |
-          pip install mypy
-          pip install poetry
           poetry install --directory services/admin-panel
           poetry install --directory services/auth
           poetry install --directory services/etl
           poetry install --directory services/metricks-api
           poetry install --directory services/metrics-etl
-          pip install django-stubs types-psycopg2
       - name: Run type check
         run: make typecheck
