@@ -18,6 +18,49 @@ docker compose up -d
 При развёртывании через CI передайте `CLICKHOUSE_PASSWORD` из хранилища
 секретов в окружение команды `docker compose`.
 
+## Контейнеры ELK
+
+Для логов используется отдельный `elasticsearch-logs`: поисковый
+`elasticsearch` продолжает хранить индексы фильмов. Filebeat читает логи
+контейнеров приложения из Docker, отправляет их в Logstash на порт `5044`,
+а Logstash записывает события в индексы `cinema-logs-*`. Собираются логи
+`content`, `content-seed`, `admin-panel`, `etl`, `auth`, `metricks-api`,
+`metrics-etl` и `nginx`; контейнеры без метки `cinema_logs` Filebeat пропускает.
+
+После запуска ELK перечитайте pipeline Logstash и запустите Filebeat:
+
+```bash
+sudo docker compose -f compose.yaml restart logstash
+sudo docker compose -f compose.yaml up -d filebeat
+```
+
+Чтобы проверить всю цепочку до запуска приложений, отправьте пробную строку
+из контейнера с меткой `cinema_logs`:
+
+```bash
+sudo docker run --rm --name cinema-log-probe --label cinema_logs=true \
+  --log-driver json-file --entrypoint /bin/sh \
+  docker.elastic.co/beats/filebeat:9.5.1 \
+  -c 'echo cinema-log-probe; sleep 30'
+```
+
+Уже работающие контейнеры приложений нужно пересоздать, чтобы Docker применил
+метку `cinema_logs` и формат `json-file`. При обычном `docker compose up -d`
+Compose пересоздаст изменённые сервисы. После появления новых логов проверьте
+число документов:
+
+```bash
+sudo docker compose -f compose.yaml exec elasticsearch-logs \
+  curl -fsS 'http://localhost:9200/cinema-logs-*/_count'
+```
+
+В Kibana создайте представление данных `cinema-logs-*` с полем времени
+`@timestamp`, затем откройте Discover. Поиск по имени сервиса выполняется,
+например, запросом `service.name: "content"`, по тексту — запросом в поле
+`message`. При локальном запуске с `compose.local.yaml` Kibana доступна на
+<http://127.0.0.1:5601>, API Elasticsearch для логов — на
+<http://127.0.0.1:9201>.
+
 ## Повторная отправка метрик
 
 Чтобы повторить запрос после потери HTTP-ответа, клиент должен создать
