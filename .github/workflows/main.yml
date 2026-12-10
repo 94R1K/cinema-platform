@@ -36,7 +36,14 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-            python-version: "3.12" 
+            python-version: "3.12"
+      - name: Prepare .env files for mypy
+        run: |
+          cp services/admin-panel/.env.example services/admin-panel/.env
+          cp services/auth/.env.example services/auth/.env
+          cp services/etl/.env.example services/etl/.env
+          cp services/metricks-api/.env.example services/metricks-api/.env
+          cp services/metrics-etl/.env.example services/metrics-etl/.env
       - name: Install Poetry
         run: pip install poetry
       - name: Install dependencies
