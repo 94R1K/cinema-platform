@@ -46,7 +46,9 @@ class GenreRepository(ABC):
         """Получить список жанров"""
 
     @abstractmethod
-    async def get_genre_by_uuid(self, genre_uuid: UUID) -> ElasticSearchGenreModel:
+    async def get_genre_by_uuid(
+        self, genre_uuid: UUID
+    ) -> ElasticSearchGenreModel | None:
         """Получить жанр по идентификатору"""
 
 
@@ -66,5 +68,5 @@ class PersonRepository(ABC):
     @abstractmethod
     async def get_person_film_by_uuid(
         self, person_uuid: UUID
-    ) -> ElasticSearchPersonModel | None:
+    ) -> list[ELasticSearchFilmModel] | None:
         """Получить список фильмов по идентификатору персоны"""

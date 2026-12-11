@@ -27,13 +27,10 @@ class RedisStorage(BaseStorage):
         self.key = key
 
     def save_state(self, state: dict[str, Any]) -> None:
-        mapping = {
-            key: json.dumps(value)
-            for key, value in state.items()
-        }
+        mapping = {key: json.dumps(value) for key, value in state.items()}
 
         if mapping:
-            self.redis.hset(self.key, mapping=mapping)
+            self.redis.hset(self.key, mapping=mapping)  # type: ignore[arg-type]
 
     def retrieve_state(self) -> dict[str, Any]:
         state = self.redis.hgetall(self.key)

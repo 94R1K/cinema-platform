@@ -29,7 +29,7 @@ class RolesServiceABC(ABC):
         self,
         role_id: UUID,
         role: RoleUpdate,
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         """Обновление роли по id."""
 
     @abstractmethod
@@ -55,3 +55,15 @@ class RolesServiceABC(ABC):
     @abstractmethod
     async def get_roles_by_user_id(self, user_id: UUID) -> list[RoleRead]:
         """Получить список ролей по идентификатору пользователя"""
+
+    @abstractmethod
+    async def add_permissions(
+        self, role_id: UUID, permission_codes: list[str]
+    ) -> RoleRead | None:
+        """Добавить полномочия роли"""
+
+    @abstractmethod
+    async def remove_permission(
+        self, role_id: UUID, permission_id: UUID
+    ) -> RoleRead | None:
+        """Удалить полномочия роли"""

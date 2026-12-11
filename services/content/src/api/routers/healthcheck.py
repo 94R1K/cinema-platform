@@ -10,6 +10,7 @@ healthcheck_router = APIRouter(
 @healthcheck_router.get(
     "/health",
     summary="Проверить доступность API",
-    description="Возвращет Ok, если API доступно",)
+    description="Возвращет Ok, если API доступно",
+)
 async def health() -> dict[str, str]:
     return {"status": "ok"}

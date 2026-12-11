@@ -9,11 +9,14 @@ from pipelines.common.base_transformer import BaseElasticTransformer
 
 
 class FilmWorkTransformer(
-    BaseElasticTransformer[MergedFilmWorkModel, ElasticMovieDocumentModel,],
+    BaseElasticTransformer[
+        MergedFilmWorkModel,
+        ElasticMovieDocumentModel,
+    ],
 ):
-
     def transform(
-        self, film_work: MergedFilmWorkModel,
+        self,
+        film_work: MergedFilmWorkModel,
     ) -> ElasticMovieDocumentModel:
         persons = film_work.persons
 
@@ -54,19 +57,13 @@ class FilmWorkTransformer(
                 imdb_rating=film_work.imdb_rating,
                 genres=film_work.genres,
                 directors_names=[
-                    person.full_name
-                    for person in persons
-                    if person.role == "director"
+                    person.full_name for person in persons if person.role == "director"
                 ],
                 actors_names=[
-                    person.full_name
-                    for person in persons
-                    if person.role == "actor"
+                    person.full_name for person in persons if person.role == "actor"
                 ],
                 writers_names=[
-                    person.full_name
-                    for person in persons
-                    if person.role == "writer"
+                    person.full_name for person in persons if person.role == "writer"
                 ],
                 directors=directors,
                 actors=actors,

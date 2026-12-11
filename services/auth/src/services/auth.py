@@ -54,10 +54,8 @@ class AuthService(AuthServiceABC):
     ) -> LoginResponse:
         try:
             user: User = await self._db.get_user_by_login(login=user_data.login)
-        except NotFoundError:
-            raise InvalidCredentialsError(
-                "Неверный логин или пароль"
-            ) from NotFoundError
+        except NotFoundError as e:
+            raise InvalidCredentialsError("Неверный логин или пароль") from e
 
         if not user.is_active:
             raise UserInactiveError("Пользователь деактивирован")

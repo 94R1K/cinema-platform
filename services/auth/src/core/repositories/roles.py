@@ -17,8 +17,12 @@ class RoleRepositoryABC(ABC):
         """Получить список ролей."""
 
     @abstractmethod
-    async def get_role_by_id(self, role_id: UUID) -> RoleRead:
+    async def get_role_by_id(self, role_id: UUID) -> RoleRead | None:
         """Получить роль по идентификатору."""
+
+    @abstractmethod
+    async def get_role_by_name(self, role_name: str | None) -> RoleRead | None:
+        """Получить роль по name"""
 
     @abstractmethod
     async def create_role(self, role: RoleCreate) -> RoleRead:
@@ -29,11 +33,11 @@ class RoleRepositoryABC(ABC):
         self,
         role_id: UUID,
         role: RoleUpdate,
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         """Обновить роль по идентификатору."""
 
     @abstractmethod
-    async def delete_role_by_id(self, role_id: UUID) -> None:
+    async def delete_role_by_id(self, role_id: UUID) -> bool:
         """Удалить роль по идентификатору."""
 
     @abstractmethod
@@ -41,7 +45,7 @@ class RoleRepositoryABC(ABC):
         self,
         role_id: UUID,
         permission_codes: list[str],
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         """Привязать право к пользовательской роли."""
 
     @abstractmethod
@@ -49,7 +53,7 @@ class RoleRepositoryABC(ABC):
         self,
         role_id: UUID,
         permission_id: UUID,
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         """Отвязать право от пользовательской роли."""
 
     @abstractmethod

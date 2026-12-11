@@ -45,7 +45,7 @@ class Cache:
                     cached,
                     result_type,
                 )
-            except (json.JSONDecodeError, ValidationError):
+            except json.JSONDecodeError, ValidationError:
                 logger.warning("Cache miss due to invalid data for key=%s", key)
 
         result = await func(*args, **kwargs)
@@ -92,21 +92,14 @@ class Cache:
 
         if isinstance(value, dict):
             return {
-                str(key): self._serialize_for_key(item)
-                for key, item in value.items()
+                str(key): self._serialize_for_key(item) for key, item in value.items()
             }
 
         if isinstance(value, (list, tuple)):
-            return [
-                self._serialize_for_key(item)
-                for item in value
-            ]
+            return [self._serialize_for_key(item) for item in value]
 
         if isinstance(value, set):
-            return sorted(
-                self._serialize_for_key(item)
-                for item in value
-            )
+            return sorted(self._serialize_for_key(item) for item in value)
 
         return value
 
@@ -119,9 +112,7 @@ class Cache:
 
         elif isinstance(value, list):
             value = [
-                item.model_dump(mode="json")
-                if isinstance(item, BaseModel)
-                else item
+                item.model_dump(mode="json") if isinstance(item, BaseModel) else item
                 for item in value
             ]
 

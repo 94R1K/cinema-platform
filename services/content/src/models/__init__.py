@@ -8,5 +8,5 @@ __all__ = (
     "GenreFilmWorkModel",
     "GenreModel",
     "PersonFilmWorkModel",
-    "PersonModel"
+    "PersonModel",
 )

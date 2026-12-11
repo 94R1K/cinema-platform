@@ -4,12 +4,16 @@ from uuid import UUID
 from core.database.schemas import ELasticSearchFilmModel
 from core.services import FilmServiceABC
 from core.services.mappers import service_film_full_model_from_elastic_search
-from core.services.schemas import ServiceFilmModel, ServiceFilmSearchFilters
+from core.services.schemas import (
+    ServiceFilmFullModel,
+    ServiceFilmModel,
+    ServiceFilmSearchFilters,
+)
 
 
 if TYPE_CHECKING:
     from cache import Cache
-    from core.database import ElasticSearchDatabaseABC
+    from core.database import FilmRepository
     from core.services.schemas import ServiceFilmFilters
 
 
@@ -18,7 +22,7 @@ class FilmService(FilmServiceABC):
 
     def __init__(
         self,
-        elastic_search_database: ElasticSearchDatabaseABC,
+        elastic_search_database: FilmRepository,
         cache: Cache,
     ) -> None:
         self._database = elastic_search_database
@@ -63,7 +67,7 @@ class FilmService(FilmServiceABC):
     async def get_film_by_id(
         self,
         film_id: UUID,
-    ) -> ServiceFilmModel | None:
+    ) -> ServiceFilmFullModel | None:
         if not (film_from_db := await self._database.get_film_by_id(film_id)):
             return None
 

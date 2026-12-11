@@ -1,7 +1,6 @@
-
 class ContentDatabaseRouter:
-    content_app_label = 'movies'
-    content_database = 'content'
+    content_app_label = "movies"
+    content_database = "content"
 
     def db_for_read(self, model, **_hints):
         if model._meta.app_label == self.content_app_label:
@@ -16,12 +15,8 @@ class ContentDatabaseRouter:
         return None
 
     def allow_relation(self, obj1, obj2, **_hints):
-        obj1_is_content = (
-            obj1._meta.app_label == self.content_app_label
-        )
-        obj2_is_content = (
-            obj2._meta.app_label == self.content_app_label
-        )
+        obj1_is_content = obj1._meta.app_label == self.content_app_label
+        obj2_is_content = obj2._meta.app_label == self.content_app_label
 
         if obj1_is_content and obj2_is_content:
             return True
@@ -41,4 +36,4 @@ class ContentDatabaseRouter:
         if app_label == self.content_app_label:
             return False
 
-        return db == 'default'
+        return db == "default"

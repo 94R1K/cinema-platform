@@ -7,8 +7,7 @@ from db import close_connection, connect
 
 def statements_from_file(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
-    return [statement.strip() for statement in text.split(";") if
-            statement.strip()]
+    return [statement.strip() for statement in text.split(";") if statement.strip()]
 
 
 def setup(engine: str) -> None:
@@ -35,9 +34,7 @@ def main() -> None:
         "--engine", choices=("clickhouse", "vertica", "both"), default="both"
     )
     args = parser.parse_args()
-    engines = ("clickhouse", "vertica") if args.engine == "both" else (
-        args.engine,
-    )
+    engines = ("clickhouse", "vertica") if args.engine == "both" else (args.engine,)
     for engine in engines:
         setup(engine)
 

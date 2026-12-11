@@ -37,6 +37,9 @@ class PersonService(PersonServiceABC):
             filters=filters.to_elasticsearch_filters(),
         )
 
+        if persons_from_db is None:
+            return []
+
         return [
             service_person_model_from_elastic_search(person)
             for person in persons_from_db

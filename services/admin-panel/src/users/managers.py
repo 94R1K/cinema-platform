@@ -1,9 +1,14 @@
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from django.contrib.auth.base_user import BaseUserManager
 
 
-class UserManager(BaseUserManager):
+if TYPE_CHECKING:
+    from users.models import User  # noqa: F401
+
+
+class UserManager(BaseUserManager["User"]):
     def sync_from_auth(
         self,
         *,

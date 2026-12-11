@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any, cast
 from uuid import UUID
 
 import psycopg
@@ -21,10 +22,10 @@ class ChangedPersons:
 class PostgresProducer:
     postgres: PostgresClient
 
-    @backoff(
+    @backoff(  # type: ignore[misc]
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda producer: producer.postgres.reconnect(),
+        reconnect=lambda producer: producer.postgres.reconnect(),  # type: ignore
     )
     def extract(
         self,
@@ -41,9 +42,7 @@ class PostgresProducer:
         )
 
         changed_person_ids = set(person_ids)
-        changed_person_ids.update(
-            self._get_persons_by_film_works(film_work_ids)
-        )
+        changed_person_ids.update(self._get_persons_by_film_works(film_work_ids))
 
         return ChangedPersons(
             person_ids=changed_person_ids,
@@ -97,7 +96,9 @@ class PostgresProducer:
                 batch_size=Literal(settings.batch_size),
             )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         if not rows:
             return [], checkpoint
@@ -158,7 +159,9 @@ class PostgresProducer:
                 batch_size=Literal(settings.batch_size),
             )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         if not rows:
             return [], checkpoint
@@ -194,6 +197,8 @@ class PostgresProducer:
             ),
         )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         return [row["person_id"] for row in rows]

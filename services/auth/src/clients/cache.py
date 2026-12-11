@@ -24,7 +24,10 @@ class RedisCacheClient(CacheClientABC):
 
     async def get(self, key: str) -> str | None:
         try:
-            return await self._client.get(key)
+            value = await self._client.get(key)
+            if isinstance(value, bytes):
+                return value.decode("utf-8")
+            return value
         except RedisError:
             logger.warning(
                 "Redis cache read failed. Cache key: %s",

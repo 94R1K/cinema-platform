@@ -40,14 +40,12 @@ class PersonFilmWorkModel(Base, CreatedMixin):
         ForeignKey("content.film_work.id", ondelete="CASCADE"),
         nullable=False,
     )
-    role = Column(
+    role: Column[Role] = Column(
         SQLEnum(
             Role,
             native_enum=False,
             create_constraint=False,
-            values_callable=lambda enum_cls: [
-                item.value for item in enum_cls
-            ],
+            values_callable=lambda enum_cls: [item.value for item in enum_cls],
             validate_strings=True,
             length=50,
         ),

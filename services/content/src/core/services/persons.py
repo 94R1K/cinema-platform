@@ -5,7 +5,7 @@ from uuid import UUID
 
 if TYPE_CHECKING:
     from .schemas import (
-        ServicePersonFilms,
+        ServiceFilmModel,
         ServicePersonFilters,
         ServicePersonModelWithFilms,
     )
@@ -25,7 +25,7 @@ class PersonServiceABC(ABC):
     async def get_person_films_by_uuid(
         self,
         person_id: UUID,
-    ) -> list[ServicePersonFilms]:
+    ) -> list[ServiceFilmModel] | None:
         """Получить список фильмов по идентификатору персоны"""
 
     @abstractmethod

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any, cast
 from uuid import UUID
 
 import psycopg
@@ -22,10 +23,10 @@ class ChangedFilmWorks:
 class PostgresProducer:
     postgres: PostgresClient
 
-    @backoff(
+    @backoff(  # type: ignore[misc]
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda producer: producer.postgres.reconnect(),
+        reconnect=lambda producer: producer.postgres.reconnect(),  # type: ignore
     )
     def extract(
         self,
@@ -48,9 +49,7 @@ class PostgresProducer:
 
         changed_film_work_ids = set(film_work_ids)
 
-        changed_film_work_ids.update(
-            self._get_film_works_by_persons(person_ids)
-        )
+        changed_film_work_ids.update(self._get_film_works_by_persons(person_ids))
 
         changed_film_work_ids.update(self._get_film_works_by_genres(genre_ids))
 
@@ -107,7 +106,9 @@ class PostgresProducer:
                 batch_size=Literal(settings.batch_size),
             )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         if not rows:
             return [], checkpoint
@@ -168,7 +169,9 @@ class PostgresProducer:
                 batch_size=Literal(settings.batch_size),
             )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         if not rows:
             return [], checkpoint
@@ -229,7 +232,9 @@ class PostgresProducer:
                 batch_size=Literal(settings.batch_size),
             )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         if not rows:
             return [], checkpoint
@@ -260,12 +265,12 @@ class PostgresProducer:
             WHERE person_id IN ({person_ids});
             """
         ).format(
-            person_ids=SQL(", ").join(
-                Literal(person_id) for person_id in person_ids
-            ),
+            person_ids=SQL(", ").join(Literal(person_id) for person_id in person_ids),
         )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         return [row["film_work_id"] for row in rows]
 
@@ -285,11 +290,11 @@ class PostgresProducer:
             WHERE genre_id IN ({genre_ids});
             """
         ).format(
-            genre_ids=SQL(", ").join(
-                Literal(genre_id) for genre_id in genre_ids
-            ),
+            genre_ids=SQL(", ").join(Literal(genre_id) for genre_id in genre_ids),
         )
 
-        rows = self.postgres.cursor.execute(query).fetchall()
+        rows = cast(
+            list[dict[str, Any]], self.postgres.cursor.execute(query).fetchall()
+        )
 
         return [row["film_work_id"] for row in rows]

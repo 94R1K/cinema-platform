@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import backoff
@@ -10,7 +10,6 @@ from core.database.schemas import (
     ElasticSearchFilter,
     ElasticSearchGenreFilter,
     ElasticSearchGenreModel,
-    ElasticSearchPersonFilmsModel,
     ElasticSearchPersonFilter,
     ElasticSearchPersonModel,
 )
@@ -50,14 +49,14 @@ class ElasticSearchDatabase(FilmRepository, GenreRepository, PersonRepository):
     async def _get(self, **kwargs):
         return await self._client.get(**kwargs)
 
-    def _buid_filter(self, index: str, filters: ElasticSearchFilter) -> dict[str, str]:
-        query: dict = {
+    def _buid_filter(self, index: str, filters: ElasticSearchFilter) -> dict[str, Any]:
+        query: dict[str, Any] = {
             "bool": {
                 "filter": [],
             },
         }
 
-        search_kwargs: dict = {
+        search_kwargs: dict[str, Any] = {
             "index": index,
             "query": query,
             "from_": (filters.page_number - 1) * filters.page_size,
@@ -181,7 +180,7 @@ class ElasticSearchDatabase(FilmRepository, GenreRepository, PersonRepository):
 
     async def get_person_film_by_uuid(
         self, person_uuid: UUID
-    ) -> list[ElasticSearchPersonFilmsModel]:
+    ) -> list[ELasticSearchFilmModel] | None:
         try:
             person = await self._get(
                 index="persons",
@@ -227,7 +226,9 @@ class ElasticSearchDatabase(FilmRepository, GenreRepository, PersonRepository):
             for hit in response["hits"]["hits"]
         ]
 
-    async def get_genre_by_uuid(self, genre_uuid: UUID) -> ElasticSearchGenreModel:
+    async def get_genre_by_uuid(
+        self, genre_uuid: UUID
+    ) -> ElasticSearchGenreModel | None:
         try:
             response = await self._get(
                 index="genres",

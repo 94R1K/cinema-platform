@@ -35,7 +35,9 @@ class RolesServices(RolesServiceABC):
 
         return await self._db.create_role(role)
 
-    async def update_role_by_id(self, role_id: UUID, role: RoleUpdate) -> RoleRead:
+    async def update_role_by_id(
+        self, role_id: UUID, role: RoleUpdate
+    ) -> RoleRead | None:
         existing = await self._db.get_role_by_name(role.name)
         if existing and existing.id != role_id:
             raise ConflictError(f"Роль с именем {role.name} уже существует")
@@ -55,10 +57,12 @@ class RolesServices(RolesServiceABC):
 
     async def add_permissions(
         self, role_id: UUID, permission_codes: list[str]
-    ) -> RoleRead:
+    ) -> RoleRead | None:
         return await self._db.add_permissions_to_role(role_id, permission_codes)
 
-    async def remove_permission(self, role_id: UUID, permission_id: UUID) -> RoleRead:
+    async def remove_permission(
+        self, role_id: UUID, permission_id: UUID
+    ) -> RoleRead | None:
         role = await self._db.get_role_by_id(role_id)
         if role is None:
             raise NotFoundError(f"Role with {role_id} not found")

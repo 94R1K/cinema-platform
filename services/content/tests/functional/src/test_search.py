@@ -8,9 +8,7 @@ async def test_film_search_by_title(client_session):
     """Тест поиска фильма по названию"""
 
     url = settings.service_url + "/api/v1/films/search"
-    params = {
-        "query": "Эхо далеких планет"
-    }
+    params = {"query": "Эхо далеких планет"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -26,9 +24,7 @@ async def test_film_search_by_wrong_title(client_session):
     """Тест поиска фильма по несуществующему названию"""
 
     url = settings.service_url + "/api/v1/films/search"
-    params = {
-        "query": "СуперФИЛЬМ"
-    }
+    params = {"query": "СуперФИЛЬМ"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -42,9 +38,7 @@ async def test_film_search_by_persons(client_session):
     """Тест поиска фильма по персоне"""
 
     url = settings.service_url + "/api/v1/films/search"
-    params = {
-        "query": "Кристофер Нолан"
-    }
+    params = {"query": "Кристофер Нолан"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -63,9 +57,7 @@ async def test_film_search_by_wrong_persons(client_session):
     """Тест поиска фильма по несуществующей персоне"""
 
     url = settings.service_url + "/api/v1/films/search"
-    params = {
-        "query": "НесуществующийАвторСценаристАктерРежиссер"
-    }
+    params = {"query": "НесуществующийАвторСценаристАктерРежиссер"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -79,9 +71,7 @@ async def test_film_search_by_description(client_session):
     """Тест поиска фильмов по описанию"""
 
     url = settings.service_url + "/api/v1/films/search"
-    params = {
-        "query": "Ученый отправляется за горизонт событий"
-    }
+    params = {"query": "Ученый отправляется за горизонт событий"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -96,9 +86,7 @@ async def test_film_search_by_wrong_description(client_session):
     """Тест поиска фильмов по описанию фильма, которого нет в бд"""
 
     url = settings.service_url + "/api/v1/films/search"
-    params = {
-        "query": "ТакогоФильмаЕщеНиктоНеВидел"
-    }
+    params = {"query": "ТакогоФильмаЕщеНиктоНеВидел"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -112,9 +100,7 @@ async def test_person_search_by_part_of_full_name(client_session):
     """Тест поиска персоны по части имени"""
 
     url = settings.service_url + "/api/v1/persons/search"
-    params = {
-        "query": "Нолан"
-    }
+    params = {"query": "Нолан"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -132,9 +118,7 @@ async def test_person_search_by_full_name(client_session):
     """Тест поиска персоны по полному имени"""
 
     url = settings.service_url + "/api/v1/persons/search"
-    params = {
-        "query": "Квентин Тарантино"
-    }
+    params = {"query": "Квентин Тарантино"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status
@@ -149,9 +133,7 @@ async def test_person_search_by_wrong_full_name(client_session):
     """Тест поиска персоны по несуществующему имени"""
 
     url = settings.service_url + "/api/v1/persons/search"
-    params = {
-        "query": "ТакогоИмениСовсемНет"
-    }
+    params = {"query": "ТакогоИмениСовсемНет"}
     async with client_session.get(url, params=params) as response:
         body = await response.json()
         status = response.status

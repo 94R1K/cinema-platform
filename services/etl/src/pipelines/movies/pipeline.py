@@ -21,12 +21,8 @@ class MoviesPipeline:
 
     def run_once(self) -> None:
         changed = self.producer.extract(
-            film_work_checkpoint=self.state.get_checkpoint(
-                StateKey.MOVIES_FILM_WORK
-            ),
-            person_checkpoint=self.state.get_checkpoint(
-                StateKey.MOVIES_PERSON
-            ),
+            film_work_checkpoint=self.state.get_checkpoint(StateKey.MOVIES_FILM_WORK),
+            person_checkpoint=self.state.get_checkpoint(StateKey.MOVIES_PERSON),
             genre_checkpoint=self.state.get_checkpoint(StateKey.MOVIES_GENRE),
         )
 

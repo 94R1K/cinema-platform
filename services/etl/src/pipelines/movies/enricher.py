@@ -20,7 +20,7 @@ class PostgresEnricher:
     @backoff(
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda enricher: enricher.postgres.reconnect(),
+        reconnect=lambda enricher: enricher.postgres.reconnect(),  # type: ignore
     )
     def get_film_works(
         self,
@@ -47,15 +47,12 @@ class PostgresEnricher:
 
         rows = self.postgres.cursor.execute(query).fetchall()
 
-        return [
-            FilmWorkEnricherModel.model_validate(row)
-            for row in rows
-        ]
+        return [FilmWorkEnricherModel.model_validate(row) for row in rows]
 
     @backoff(
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda enricher: enricher.postgres.reconnect(),
+        reconnect=lambda enricher: enricher.postgres.reconnect(),  # type: ignore
     )
     def get_persons(
         self,
@@ -85,15 +82,12 @@ class PostgresEnricher:
 
         rows = self.postgres.cursor.execute(query).fetchall()
 
-        return [
-            PersonFilmWorkEnricherModel.model_validate(row)
-            for row in rows
-        ]
+        return [PersonFilmWorkEnricherModel.model_validate(row) for row in rows]
 
     @backoff(
         start_sleep_time=settings.backoff_seconds,
         exceptions=(psycopg.OperationalError,),
-        reconnect=lambda enricher: enricher.postgres.reconnect(),
+        reconnect=lambda enricher: enricher.postgres.reconnect(),  # type: ignore
     )
     def get_genres(
         self,
@@ -122,7 +116,4 @@ class PostgresEnricher:
 
         rows = self.postgres.cursor.execute(query).fetchall()
 
-        return [
-            GenreFilmWorkEnricherModel.model_validate(row)
-            for row in rows
-        ]
+        return [GenreFilmWorkEnricherModel.model_validate(row) for row in rows]

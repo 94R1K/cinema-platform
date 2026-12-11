@@ -39,9 +39,7 @@ class GenreFilmWorkInlineFormSet(BaseInlineFormSet):
                 continue
 
             if genre.pk in genre_ids:
-                raise ValidationError(
-                    _("A genre can only be added once to a film.")
-                )
+                raise ValidationError(_("A genre can only be added once to a film."))
 
             genre_ids.add(genre.pk)
 
@@ -139,11 +137,7 @@ class FilmWorkAdmin(admin.ModelAdmin):
     )
 
     def get_queryset(self, request):
-        return (
-            super()
-            .get_queryset(request)
-            .prefetch_related("genres")
-        )
+        return super().get_queryset(request).prefetch_related("genres")
 
     @admin.display(description=_("genres"))
     def get_genres(self, obj):

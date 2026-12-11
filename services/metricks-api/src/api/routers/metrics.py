@@ -1,6 +1,6 @@
 """HTTP-маршруты для пяти пользовательских метрик."""
 
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
@@ -32,7 +32,7 @@ class InvalidEventResponse(BaseModel):
     detail: str
 
 
-SCHEMA_ERROR_RESPONSES = {
+SCHEMA_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     400: {
         "model": InvalidEventResponse,
         "description": "Событие не соответствует схеме",

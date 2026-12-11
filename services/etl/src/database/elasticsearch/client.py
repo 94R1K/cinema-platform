@@ -13,7 +13,9 @@ class ElasticsearchClient:
     def create(cls) -> ElasticsearchClient:
         return cls(
             client=Elasticsearch(
-                hosts=[settings.elasticsearch_url, ],
+                hosts=[
+                    settings.elasticsearch_url,
+                ],
                 max_retries=0,
             ),
         )
@@ -23,7 +25,9 @@ class ElasticsearchClient:
             self.client.close()
 
         self.client = Elasticsearch(
-            hosts=[settings.elasticsearch_url, ],
+            hosts=[
+                settings.elasticsearch_url,
+            ],
             max_retries=0,
         )
 

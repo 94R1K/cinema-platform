@@ -3,8 +3,4 @@ from .genre import GenreServiceABC
 from .persons import PersonServiceABC
 
 
-__all__ = (
-    "FilmServiceABC",
-    "GenreServiceABC",
-    "PersonServiceABC"
-)
+__all__ = ("FilmServiceABC", "GenreServiceABC", "PersonServiceABC")

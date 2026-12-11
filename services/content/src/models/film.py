@@ -19,14 +19,12 @@ class FilmModel(Base, CreatedMixin, ModifiedMixin):
     creation_date = Column(Date, nullable=True)
     rating = Column(Float, nullable=True)
 
-    type = Column(
+    type: Column[FilmType] = Column(
         SQLEnum(
             FilmType,
             native_enum=False,
             create_constraint=False,
-            values_callable=lambda enum_cls: [
-                item.value for item in enum_cls
-            ],
+            values_callable=lambda enum_cls: [item.value for item in enum_cls],
             validate_strings=True,
             length=20,
         ),
