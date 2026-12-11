@@ -1,5 +1,11 @@
 name: cinema-platform
 
+x-app-logging: &app-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   content:
     build:
@@ -7,6 +13,8 @@ services:
       target: production
     expose:
       - "8000"
+    labels:
+      cinema_logs: "true"
     env_file:
       - ./services/content/.env
     environment:
@@ -26,10 +34,13 @@ services:
       timeout: 3s
       retries: 10
       start_period: 30s
+    logging: *app-logging
     restart: "unless-stopped"
 
   content-seed:
     image: postgres:18.6-trixie
+    labels:
+      cinema_logs: "true"
     env_file:
       - ./infrastructure/postgres/.env
     volumes:
@@ -39,6 +50,7 @@ services:
     depends_on:
       content:
         condition: service_healthy
+    logging: *app-logging
     restart: "no"
 
   admin-panel:
@@ -47,6 +59,8 @@ services:
       target: production
     expose:
       - "8000"
+    labels:
+      cinema_logs: "true"
     env_file:
       - ./services/admin-panel/.env
     volumes:
@@ -59,11 +73,14 @@ services:
         condition: service_healthy
       content-seed:
         condition: service_completed_successfully
+    logging: *app-logging
     restart: "unless-stopped"
 
   etl:
     build:
       context: ./services/etl
+    labels:
+      cinema_logs: "true"
     env_file:
       - ./services/etl/.env
     depends_on:
@@ -75,6 +92,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    logging: *app-logging
     restart: "unless-stopped"
   
   auth:
@@ -82,6 +100,8 @@ services:
       context: ./services/auth
     expose:
       - "8000"
+    labels:
+      cinema_logs: "true"
     env_file:
       - ./services/auth/.env
     environment:
@@ -98,6 +118,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    logging: *app-logging
     restart: "unless-stopped"
 
   metricks-api:
@@ -106,6 +127,8 @@ services:
       target: production
     expose:
       - "8000"
+    labels:
+      cinema_logs: "true"
     env_file:
       - ./services/metricks-api/.env
     environment:
@@ -117,6 +140,7 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+    logging: *app-logging
     restart: "unless-stopped"
 
   kafka:
@@ -158,6 +182,8 @@ services:
     build:
       context: ./services/metrics-etl
       target: production
+    labels:
+      cinema_logs: "true"
     env_file:
       - ./services/metrics-etl/.env
     depends_on:
@@ -167,6 +193,7 @@ services:
         condition: service_healthy
     mem_limit: 256m
     cpus: 0.5
+    logging: *app-logging
     restart: "unless-stopped"
 
   clickhouse:
@@ -230,6 +257,57 @@ services:
       retries: 20
     restart: "unless-stopped"
 
+  elasticsearch-logs:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.1
+    expose:
+      - "9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+    volumes:
+      - elasticsearch-logs-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.5.1
+    expose:
+      - "5044"
+    volumes:
+      - ./infrastructure/logstash/pipeline:/usr/share/logstash/pipeline:ro
+    depends_on:
+      elasticsearch-logs:
+        condition: service_healthy
+    restart: unless-stopped
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.1
+    user: root
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ./infrastructure/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat-data:/usr/share/filebeat/data
+    depends_on:
+      - logstash
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.1
+    expose:
+      - "5601"
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch-logs:9200"]'
+    depends_on:
+      elasticsearch-logs:
+        condition: service_healthy
+    restart: unless-stopped
+
   postgres:
     image: postgres:18.6-trixie
     expose:
@@ -255,6 +333,8 @@ services:
 
   nginx:
     image: nginx:1.31.8-trixie
+    labels:
+      cinema_logs: "true"
     ports:
       - "80:80"
     volumes:
@@ -267,11 +347,14 @@ services:
       - admin-panel
       - content
       - metricks-api
+    logging: *app-logging
     restart: "unless-stopped"
 
 volumes:
   redis-data:
   elasticsearch-data:
+  elasticsearch-logs-data:
+  filebeat-data:
   postgres-data:
   kafka-data:
   clickhouse-data:
@@ -283,4 +366,3 @@ secrets:
     file: ./services/secrets/jwt-private.pem
   jwt_public_key:
     file: ./services/secrets/jwt-public.pem
-  
