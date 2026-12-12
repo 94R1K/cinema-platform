@@ -17,7 +17,7 @@ if sentry_dsn:
         integrations=[DjangoIntegration()],
         auto_session_tracking=False,
         send_default_pii=False,
-        with_locals=False,
+        include_local_variables=False,
     )
 
 SECRET_KEY = os.environ["SECRET_KEY"]

@@ -29,7 +29,7 @@ if sentry_dsn:
         integrations=[StarletteIntegration(), FastApiIntegration()],
         auto_session_tracking=False,
         send_default_pii=False,
-        with_locals=False,
+        include_local_variables=False,
     )
 
 

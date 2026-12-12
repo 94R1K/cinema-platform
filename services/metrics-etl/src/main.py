@@ -84,7 +84,7 @@ def main() -> None:
             default_integrations=False,
             auto_session_tracking=False,
             send_default_pii=False,
-            with_locals=False,
+            include_local_variables=False,
         )
 
     try:
