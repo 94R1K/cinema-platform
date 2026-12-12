@@ -1,0 +1,13 @@
+[project]
+name = "mongodb-vs-postgres"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "beanie==2.2.0",
+    "pymongo>=4.14,<5,!=4.15.0",
+    "sqlalchemy[asyncio]>=2.0.59,<2.1",
+    "asyncpg>=0.30,<1",
+    "pydantic>=2.11,<3",
+]
+
+[tool.poetry]
+package-mode = false

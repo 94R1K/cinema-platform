@@ -1,0 +1,11 @@
+backend,scenario,description,operations,successful_operations,errors,duration_seconds,throughput_ops_per_sec,latency_avg_ms,latency_p50_ms,latency_p95_ms,latency_p99_ms,latency_max_ms
+postgresql-sqlalchemy,list_user_ratings,Чтение последних оценок пользователя,2000,2000,0,0.6512,3071.14,6.496,6.3,7.627,10.264,11.438
+postgresql-sqlalchemy,movie_rating_stats,Количество и средняя оценка фильма,2000,2000,0,0.9203,2173.18,9.147,8.667,11.586,21.704,31.474
+postgresql-sqlalchemy,list_movie_reviews,Последние рецензии фильма,2000,2000,0,0.9774,2046.3,9.665,8.879,16.817,26.068,30.234
+postgresql-sqlalchemy,review_vote_counts,Подсчет лайков и дизлайков рецензии,2000,2000,0,0.6341,3153.91,6.329,6.193,7.242,9.634,11.007
+postgresql-sqlalchemy,list_user_bookmarks,Закладки пользователя,2000,2000,0,0.615,3251.91,6.139,6.045,6.968,7.648,7.987
+postgresql-sqlalchemy,upsert_rating,Создание/изменение оценки,2000,2000,0,1.4402,1388.73,14.367,11.112,27.313,59.751,103.216
+postgresql-sqlalchemy,upsert_review_vote,Создание/изменение голоса за рецензию,2000,2000,0,1.0664,1875.46,10.629,10.631,11.54,12.988,18.341
+postgresql-sqlalchemy,upsert_bookmark,Создание/обновление закладки,2000,2000,0,1.0095,1981.12,10.047,9.92,11.167,14.057,22.739
+postgresql-sqlalchemy,create_review,Создание новой рецензии,2000,2000,0,0.7996,2501.18,7.985,7.496,9.369,13.227,38.831
+postgresql-sqlalchemy,update_review,Изменение текста рецензии,2000,2000,0,1.0174,1965.74,10.146,9.008,17.078,25.286,37.752
