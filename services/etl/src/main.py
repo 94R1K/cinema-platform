@@ -1,6 +1,8 @@
 import logging
+import os
 from contextlib import closing
 
+import sentry_sdk
 from database.elasticsearch.client import ElasticsearchClient
 from database.postgres.client import PostgresClient
 from database.redis.client import RedisClient
@@ -109,10 +111,23 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    sentry_dsn = os.getenv("SENTRY_DSN")
+    if sentry_dsn:
+        sentry_sdk.init(
+            dsn=sentry_dsn,
+            default_integrations=False,
+            auto_session_tracking=False,
+            send_default_pii=False,
+            include_local_variables=False,
+        )
+
     try:
         main()
-    except Exception:
+    except Exception as exc:
         logger.exception(
             "Ошибка при переносе данных из PostgreSQL в Elasticsearch",
         )
+        if sentry_dsn:
+            sentry_sdk.capture_exception(exc)
+            sentry_sdk.flush(timeout=2)
         raise
