@@ -308,6 +308,73 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  sentry-api:
+    image: sentry:9.1.2
+    env_file:
+      - ./infrastructure/sentry/.env
+    expose:
+      - "9000"
+    volumes:
+      - sentry-data:/var/lib/sentry/files
+    depends_on:
+      db-sentry:
+        condition: service_healthy
+      sentry-redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  sentry-worker:
+    image: sentry:9.1.2
+    command: sentry run worker
+    env_file:
+      - ./infrastructure/sentry/.env
+    volumes:
+      - sentry-data:/var/lib/sentry/files
+    depends_on:
+      db-sentry:
+        condition: service_healthy
+      sentry-redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  sentry-cron:
+    image: sentry:9.1.2
+    command: sentry run cron
+    env_file:
+      - ./infrastructure/sentry/.env
+    volumes:
+      - sentry-data:/var/lib/sentry/files
+    depends_on:
+      db-sentry:
+        condition: service_healthy
+      sentry-redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db-sentry:
+    image: postgres:11.22-alpine3.19
+    env_file:
+      - ./infrastructure/sentry/.env
+    volumes:
+      - sentry-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentry -d sentry"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  sentry-redis:
+    image: redis:5.0.14-alpine
+    volumes:
+      - sentry-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   postgres:
     image: postgres:18.6-trixie
     expose:
@@ -360,6 +427,9 @@ volumes:
   clickhouse-data:
   admin-panel-static:
   admin-panel-media:
+  sentry-data:
+  sentry-postgres-data:
+  sentry-redis-data:
 
 secrets:
   jwt_private_key:

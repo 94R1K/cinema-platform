@@ -1,5 +1,32 @@
 # cinema-platform
 
+## Sentry для учебного окружения
+
+В `compose.yaml` добавлен Sentry 9.1.2 с отдельными PostgreSQL 11 и Redis 5.
+Образ [`sentry:latest` устарел](https://hub.docker.com/_/sentry/), поэтому
+версия закреплена явно. При запуске с `compose.local.yaml` интерфейс доступен
+на Docker-хосте по адресу <http://127.0.0.1:9000>.
+
+Скопируйте `infrastructure/sentry/.env.example` в
+`infrastructure/sentry/.env`, задайте одинаковый случайный пароль в
+`SENTRY_DB_PASSWORD` и `POSTGRES_PASSWORD`, а также секретный ключ
+`SENTRY_SECRET_KEY`. Ключ можно получить командой:
+
+```bash
+docker run --rm sentry:9.1.2 config generate-secret-key
+```
+
+После запуска Compose выполните миграции и создайте администратора:
+
+```bash
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
+docker compose -f compose.yaml -f compose.local.yaml exec sentry-api sentry upgrade
+```
+
+Файл `infrastructure/sentry/.env` исключён из Git. Данные Sentry хранятся в
+отдельных томах. Этот стек повторяет учебный пример и не обновляется как
+современный self-hosted Sentry; использовать его следует только локально.
+
 ## Пароль ClickHouse при запуске
 
 Перед запуском Compose задайте непустой `CLICKHOUSE_PASSWORD` в окружении
