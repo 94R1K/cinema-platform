@@ -1,8 +1,10 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from logging import config as logging_config
 from textwrap import dedent
 
+import sentry_sdk
 from api.dependencies import require_global_user_rate_limit
 from api.exception_handlers import register_exception_handlers
 from api.middlewares import register_middlewares
@@ -16,9 +18,21 @@ from db.postgres import engine
 from fastapi import FastAPI
 from fastapi.params import Depends
 from redis.asyncio import Redis
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 
 
 logging_config.dictConfig(LOGGING)
+
+sentry_dsn = os.getenv("SENTRY_DSN")
+if sentry_dsn:
+    sentry_sdk.init(
+        dsn=sentry_dsn,
+        integrations=[StarletteIntegration(), FastApiIntegration()],
+        auto_session_tracking=False,
+        send_default_pii=False,
+        with_locals=False,
+    )
 
 
 @asynccontextmanager

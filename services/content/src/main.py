@@ -1,6 +1,8 @@
 import logging.config
+import os
 from contextlib import asynccontextmanager
 
+import sentry_sdk
 from api.routers import (
     film_router,
     genre_router,
@@ -13,9 +15,21 @@ from core.logger import LOGGING
 from elasticsearch import AsyncElasticsearch
 from fastapi import FastAPI
 from redis.asyncio import Redis
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 
 
 logging.config.dictConfig(LOGGING)
+
+sentry_dsn = os.getenv("SENTRY_DSN")
+if sentry_dsn:
+    sentry_sdk.init(
+        dsn=sentry_dsn,
+        integrations=[StarletteIntegration(), FastApiIntegration()],
+        auto_session_tracking=False,
+        send_default_pii=False,
+        with_locals=False,
+    )
 
 
 @asynccontextmanager

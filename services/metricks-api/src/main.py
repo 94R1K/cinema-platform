@@ -1,13 +1,17 @@
 """Точка входа FastAPI приложения метрик."""
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
+import sentry_sdk
 from aiokafka import AIOKafkaProducer
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 
 from api.routers.metrics import router
 from core.config import settings
@@ -17,6 +21,16 @@ from infrastructure.kafka import KafkaEventPublisher
 from infrastructure.publications import RedisPublicationStore
 
 logger = logging.getLogger(__name__)
+
+sentry_dsn = os.getenv("SENTRY_DSN")
+if sentry_dsn:
+    sentry_sdk.init(
+        dsn=sentry_dsn,
+        integrations=[StarletteIntegration(), FastApiIntegration()],
+        auto_session_tracking=False,
+        send_default_pii=False,
+        with_locals=False,
+    )
 
 
 @asynccontextmanager

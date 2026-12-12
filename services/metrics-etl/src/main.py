@@ -2,8 +2,10 @@
 
 import asyncio
 import logging
+import os
 import signal
 
+import sentry_sdk
 from aiohttp import ClientSession, ClientTimeout, TCPConnector
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
@@ -75,10 +77,26 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    sentry_dsn = os.getenv("SENTRY_DSN")
+    if sentry_dsn:
+        sentry_sdk.init(
+            dsn=sentry_dsn,
+            default_integrations=False,
+            auto_session_tracking=False,
+            send_default_pii=False,
+            with_locals=False,
+        )
+
     try:
         asyncio.run(run())
     except KeyboardInterrupt, asyncio.CancelledError:
         logger.info("Перенос метрик остановлен")
+    except Exception as exc:
+        logger.exception("Перенос метрик завершился с ошибкой")
+        if sentry_dsn:
+            sentry_sdk.capture_exception(exc)
+            sentry_sdk.flush(timeout=2)
+        raise
 
 
 if __name__ == "__main__":
