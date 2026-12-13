@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from beanie import Document
 from pydantic import Field
@@ -15,7 +15,7 @@ class RatingDocument(Document):
 
     class Settings:
         name = "ratings"
-        indexes = [
+        indexes: ClassVar[list[IndexModel]] = [
             IndexModel(
                 [("user_id", ASCENDING), ("movie_id", ASCENDING)],
                 unique=True,
@@ -42,7 +42,7 @@ class ReviewDocument(Document):
 
     class Settings:
         name = "reviews"
-        indexes = [
+        indexes: ClassVar[list[IndexModel]] = [
             IndexModel(
                 [("movie_id", ASCENDING), ("created_at", DESCENDING)],
                 name="ix_reviews_movie_created",
@@ -63,7 +63,7 @@ class ReviewVoteDocument(Document):
 
     class Settings:
         name = "review_votes"
-        indexes = [
+        indexes: ClassVar[list[IndexModel]] = [
             IndexModel(
                 [("user_id", ASCENDING), ("review_id", ASCENDING)],
                 unique=True,
@@ -84,7 +84,7 @@ class BookmarkDocument(Document):
 
     class Settings:
         name = "bookmarks"
-        indexes = [
+        indexes: ClassVar[list[IndexModel]] = [
             IndexModel(
                 [("user_id", ASCENDING), ("movie_id", ASCENDING)],
                 unique=True,

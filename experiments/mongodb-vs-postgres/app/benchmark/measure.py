@@ -36,7 +36,7 @@ async def measure_scenario(
             started_at = time.perf_counter()
             try:
                 await operation(operation_index)
-            except Exception as exc:
+            except Exception as exc: # noqa: BLE001
                 async with lock:
                     errors.append(f"{type(exc).__name__}: {exc}")
             else:

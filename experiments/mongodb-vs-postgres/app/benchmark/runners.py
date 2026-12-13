@@ -1,5 +1,6 @@
 import random
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from beanie.operators import Set
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -32,7 +33,7 @@ class MongoRunner:
             rng.randint(1, self.settings.movies_count),
             rng.randint(1, max(1, self.settings.reviews_count)),
             rng.randint(0, 10),
-            datetime.now(timezone.utc),
+            datetime.now(UTC),
         )
 
     async def list_user_ratings(self, operation_index: int) -> None:
@@ -130,7 +131,7 @@ class MongoRunner:
 
     async def create_review(self, operation_index: int) -> None:
         rng = random.Random(self.settings.random_seed + 700_001 + operation_index)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         await ReviewDocument(
             id=self.run_token + operation_index,
             user_id=rng.randint(1, self.settings.users_count),
@@ -167,7 +168,7 @@ class PostgresRunner:
             rng.randint(1, self.settings.movies_count),
             rng.randint(1, max(1, self.settings.reviews_count)),
             rng.randint(0, 10),
-            datetime.now(timezone.utc),
+            datetime.now(UTC),
         )
 
     async def list_user_ratings(self, operation_index: int) -> None:
@@ -271,7 +272,7 @@ class PostgresRunner:
 
     async def create_review(self, operation_index: int) -> None:
         rng = random.Random(self.settings.random_seed + 700_001 + operation_index)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         async with self.database.sessions.begin() as session:
             session.add(
                 Review(
