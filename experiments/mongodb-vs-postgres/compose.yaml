@@ -1,0 +1,61 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: ugc-mongodb
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: ugc-postgres
+    environment:
+      POSTGRES_DB: ugc_benchmark
+      POSTGRES_USER: benchmark
+      POSTGRES_PASSWORD: benchmark
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=150
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U benchmark -d ugc_benchmark"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  benchmark:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      MONGO_URI: mongodb://mongodb:27017/?retryWrites=false
+      POSTGRES_DSN: postgresql+asyncpg://benchmark:benchmark@postgres:5432/ugc_benchmark
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./results:/workspace/results
+    command: ["--help"]
+
+volumes:
+  mongodb_data:
+  postgres_data:

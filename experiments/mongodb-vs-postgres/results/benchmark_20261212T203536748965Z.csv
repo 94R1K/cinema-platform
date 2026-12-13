@@ -1,0 +1,11 @@
+backend,scenario,description,operations,successful_operations,errors,duration_seconds,throughput_ops_per_sec,latency_avg_ms,latency_p50_ms,latency_p95_ms,latency_p99_ms,latency_max_ms
+mongodb-beanie,list_user_ratings,Чтение последних оценок пользователя,2000,2000,0,0.3677,5439.5,3.626,3.536,4.574,5.295,18.306
+mongodb-beanie,movie_rating_stats,Количество и средняя оценка фильма,2000,2000,0,0.3185,6279.53,3.157,3.015,4.035,6.417,11.929
+mongodb-beanie,list_movie_reviews,Последние рецензии фильма,2000,2000,0,0.6842,2923.1,6.81,6.052,10.87,13.503,17.671
+mongodb-beanie,review_vote_counts,Подсчет лайков и дизлайков рецензии,2000,2000,0,0.3188,6272.6,3.171,3.009,4.097,5.447,6.139
+mongodb-beanie,list_user_bookmarks,Закладки пользователя,2000,2000,0,0.3021,6620.94,3.007,2.98,3.255,3.429,4.484
+mongodb-beanie,upsert_rating,Создание/изменение оценки,2000,2000,0,0.363,5509.4,3.615,3.559,4.349,4.604,4.988
+mongodb-beanie,upsert_review_vote,Создание/изменение голоса за рецензию,2000,2000,0,0.3236,6180.61,3.221,3.18,3.602,3.782,3.96
+mongodb-beanie,upsert_bookmark,Создание/обновление закладки,2000,2000,0,0.4581,4365.97,4.557,3.567,5.215,45.039,75.181
+mongodb-beanie,create_review,Создание новой рецензии,2000,2000,0,0.3526,5671.57,3.508,3.365,4.275,5.389,6.247
+mongodb-beanie,update_review,Изменение текста рецензии,2000,2000,0,0.4796,4169.96,4.779,3.588,10.143,19.785,40.568
