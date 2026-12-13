@@ -21,7 +21,9 @@ from app.settings import Settings
 class MongoRunner:
     backend = "mongodb-beanie"
 
-    def __init__(self, database: MongoDatabase, settings: Settings, run_token: int) -> None:
+    def __init__(
+        self, database: MongoDatabase, settings: Settings, run_token: int
+    ) -> None:
         self.database = database
         self.settings = settings
         self.run_token = run_token
@@ -38,9 +40,12 @@ class MongoRunner:
 
     async def list_user_ratings(self, operation_index: int) -> None:
         user_id, _, _, _, _ = self._values(operation_index)
-        await RatingDocument.find(RatingDocument.user_id == user_id).sort(
-            -RatingDocument.updated_at
-        ).limit(20).to_list()
+        await (
+            RatingDocument.find(RatingDocument.user_id == user_id)
+            .sort(-RatingDocument.updated_at)
+            .limit(20)
+            .to_list()
+        )
 
     async def movie_rating_stats(self, operation_index: int) -> None:
         _, movie_id, _, _, _ = self._values(operation_index)
@@ -59,9 +64,12 @@ class MongoRunner:
 
     async def list_movie_reviews(self, operation_index: int) -> None:
         _, movie_id, _, _, _ = self._values(operation_index)
-        await ReviewDocument.find(ReviewDocument.movie_id == movie_id).sort(
-            -ReviewDocument.created_at
-        ).limit(20).to_list()
+        await (
+            ReviewDocument.find(ReviewDocument.movie_id == movie_id)
+            .sort(-ReviewDocument.created_at)
+            .limit(20)
+            .to_list()
+        )
 
     async def review_vote_counts(self, operation_index: int) -> None:
         _, _, review_id, _, _ = self._values(operation_index)
@@ -74,9 +82,12 @@ class MongoRunner:
 
     async def list_user_bookmarks(self, operation_index: int) -> None:
         user_id, _, _, _, _ = self._values(operation_index)
-        await BookmarkDocument.find(BookmarkDocument.user_id == user_id).sort(
-            -BookmarkDocument.created_at
-        ).limit(20).to_list()
+        await (
+            BookmarkDocument.find(BookmarkDocument.user_id == user_id)
+            .sort(-BookmarkDocument.created_at)
+            .limit(20)
+            .to_list()
+        )
 
     async def upsert_rating(self, operation_index: int) -> None:
         user_id, movie_id = unique_pair("ratings", operation_index, self.settings)
@@ -156,7 +167,9 @@ class MongoRunner:
 class PostgresRunner:
     backend = "postgresql-sqlalchemy"
 
-    def __init__(self, database: PostgresDatabase, settings: Settings, run_token: int) -> None:
+    def __init__(
+        self, database: PostgresDatabase, settings: Settings, run_token: int
+    ) -> None:
         self.database = database
         self.settings = settings
         self.run_token = run_token

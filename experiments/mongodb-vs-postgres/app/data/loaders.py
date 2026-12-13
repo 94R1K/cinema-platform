@@ -30,7 +30,9 @@ POSTGRES_MODELS = {
 }
 
 
-def batches(items: Iterator[dict[str, Any]], batch_size: int) -> Iterator[list[dict[str, Any]]]:
+def batches(
+    items: Iterator[dict[str, Any]], batch_size: int
+) -> Iterator[list[dict[str, Any]]]:
     batch: list[dict[str, Any]] = []
     for item in items:
         batch.append(item)
