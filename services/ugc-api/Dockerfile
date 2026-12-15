@@ -1,4 +1,4 @@
-FROM python:3.14.10-slim-trixie AS builder
+FROM python:3.13.18-slim-trixie AS builder
 
 WORKDIR /app
 
@@ -15,7 +15,7 @@ ENV VIRTUAL_ENV=/opt/venv \
 COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-root --no-ansi
 
-FROM python:3.14.10-slim-trixie AS runtime
+FROM python:3.13.18-slim-trixie AS runtime
 
 WORKDIR /src
 
@@ -30,7 +30,7 @@ COPY src/ ./
 EXPOSE 8000
 
 FROM runtime AS development
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["python", "-m", "uvicorn", "main:fastapi_app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/ugc", "--reload"]
 
 FROM runtime AS production
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "main:fastapi_app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/ugc"]

@@ -19,6 +19,12 @@ services:
     volumes:
       - ./services/metricks-api/src:/src
 
+  ugc-api:
+    build:
+      target: development
+    volumes:
+      - ./services/ugc-api/src:/src
+
   kafka:
     ports:
       - "127.0.0.1:19092:19092"
@@ -36,6 +42,10 @@ services:
   postgres:
     ports:
       - "127.0.0.1:5432:5432"
+
+  mongos:
+    ports:
+      - "127.0.0.1:27017:27017"
 
   redis:
     ports:

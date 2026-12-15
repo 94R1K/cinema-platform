@@ -3,12 +3,13 @@ name = "ugc-api"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi==0.162.2",
+    "beanie==2.2.0",
+    "pymongo==4.20.3",
     "pydantic==2.14.3",
     "pydantic-settings==2.16.2",
     "uvicorn==0.54.0",
     "sentry-sdk==1.45.0",
     "python-jose (>=3.5.0,<4.0.0)",
-    "redis==8.1.0",
 ]
 
 [dependency-groups]

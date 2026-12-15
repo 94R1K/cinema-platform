@@ -35,7 +35,7 @@ services:
       retries: 10
       start_period: 30s
     logging: *app-logging
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   content-seed:
     image: postgres:18.6-trixie
@@ -74,7 +74,7 @@ services:
       content-seed:
         condition: service_completed_successfully
     logging: *app-logging
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   etl:
     build:
@@ -93,7 +93,7 @@ services:
       redis:
         condition: service_healthy
     logging: *app-logging
-    restart: "unless-stopped"
+    restart: unless-stopped
   
   auth:
     build:
@@ -119,7 +119,7 @@ services:
       redis:
         condition: service_healthy
     logging: *app-logging
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   metricks-api:
     build:
@@ -141,7 +141,27 @@ services:
       redis:
         condition: service_healthy
     logging: *app-logging
-    restart: "unless-stopped"
+    restart: unless-stopped
+
+  ugc-api:
+    build:
+      context: ./services/ugc-api
+      target: production
+    expose:
+      - "8000"
+    labels:
+      cinema_logs: "true"
+    env_file:
+      - ./services/ugc-api/.env
+    environment:
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
+    secrets:
+      - jwt_public_key
+    depends_on:
+      mongos:
+        condition: service_healthy
+    logging: *app-logging
+    restart: unless-stopped
 
   kafka:
     image: apache/kafka:4.2.1
@@ -167,7 +187,7 @@ services:
       interval: 10s
       timeout: 10s
       retries: 20
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   kafka-topics:
     image: apache/kafka:4.2.1
@@ -194,7 +214,7 @@ services:
     mem_limit: 256m
     cpus: 0.5
     logging: *app-logging
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   clickhouse:
     image: clickhouse/clickhouse-server:26.8.50.9
@@ -221,7 +241,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   redis:
     image: redis:8.10.3
@@ -234,7 +254,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   elasticsearch:
     build:
@@ -255,7 +275,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   elasticsearch-logs:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.5.1
@@ -375,6 +395,125 @@ services:
       retries: 10
     restart: unless-stopped
 
+  mongodb-config:
+    build:
+      context: ./infrastructure/mongo
+    entrypoint: [ "/bin/bash", "-ec" ]
+    command:
+      - |
+        install -o mongodb -g mongodb -m 0400 \
+          /run/secrets/mongo_keyfile /tmp/mongo_keyfile
+
+        exec /usr/local/bin/docker-entrypoint.sh mongod \
+          --configsvr \
+          --replSet configRS \
+          --port 27019 \
+          --bind_ip_all \
+          --keyFile /tmp/mongo_keyfile
+    env_file:
+      - ./services/ugc-api/.env
+      - ./infrastructure/mongo/.env
+    secrets:
+      - mongo_keyfile
+    volumes:
+      - mongodb_config_data:/data/configdb
+      - ./infrastructure/mongo/scripts/init-user.js:/docker-entrypoint-initdb.d/init-user.js:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1 --port 27019
+          -u "$$MONGO_INITDB_ROOT_USERNAME"
+          -p "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin
+          --eval "quit(db.adminCommand({ ping: 1 }).ok === 1 ? 0 : 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  mongodb-config-init:
+    image: mongo:9.0.9
+    container_name: mongodb-config-init
+    depends_on:
+      mongodb-config:
+        condition: service_healthy
+    env_file:
+      - ./infrastructure/mongo/.env
+    volumes:
+      - ./infrastructure/mongo/scripts/init-config-rs.js:/scripts/init-config-rs.js:ro
+    entrypoint: [ "/bin/bash", "-ec" ]
+    command:
+      - |
+        mongosh --quiet \
+          --host mongodb-config:27019 \
+          -u "$$MONGO_INITDB_ROOT_USERNAME" \
+          -p "$$MONGO_INITDB_ROOT_PASSWORD" \
+          --authenticationDatabase admin \
+          /scripts/init-config-rs.js
+    restart: no
+
+  mongos:
+    image: mongo:9.0.9
+    entrypoint: [ "/bin/bash", "-ec" ]
+    command:
+      - |
+        install -o mongodb -g mongodb -m 0400 \
+          /run/secrets/mongo_keyfile /tmp/mongo_keyfile
+
+        exec /usr/local/bin/docker-entrypoint.sh mongos \
+          --configdb configRS/mongodb-config:27019 \
+          --keyFile /tmp/mongo_keyfile \
+          --bind_ip_all \
+          --port 27017
+    expose:
+      - "27017"
+    secrets:
+      - mongo_keyfile
+    env_file:
+      - ./infrastructure/mongo/.env
+    depends_on:
+      mongodb-config-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1 --port 27017
+          -u "$$MONGO_INITDB_ROOT_USERNAME"
+          -p "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin
+          --eval "quit(db.adminCommand({ ping: 1 }).ok === 1 ? 0 : 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    stop_grace_period: 1m
+    logging: *app-logging
+    restart: unless-stopped
+
+  mongodb-sharding-init:
+    image: mongo:9.0.9
+    container_name: mongodb-sharding-init
+    depends_on:
+      mongos:
+        condition: service_healthy
+    env_file:
+      - ./infrastructure/mongo/.env
+    volumes:
+      - ./infrastructure/mongo/scripts/enable-config-shard.js:/scripts/enable-config-shard.js:ro
+    entrypoint: [ "/bin/bash", "-ec" ]
+    command:
+      - |
+        mongosh --quiet \
+          --host mongos:27017 \
+          -u "$$MONGO_INITDB_ROOT_USERNAME" \
+          -p "$$MONGO_INITDB_ROOT_PASSWORD" \
+          --authenticationDatabase admin \
+          /scripts/enable-config-shard.js
+    restart: no
+
   postgres:
     image: postgres:18.6-trixie
     expose:
@@ -396,7 +535,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-    restart: "unless-stopped"
+    restart: unless-stopped
 
   nginx:
     image: nginx:1.31.8-trixie
@@ -415,13 +554,14 @@ services:
       - content
       - metricks-api
     logging: *app-logging
-    restart: "unless-stopped"
+    restart: unless-stopped
 
 volumes:
   redis-data:
   elasticsearch-data:
   elasticsearch-logs-data:
   filebeat-data:
+  mongodb_config_data:
   postgres-data:
   kafka-data:
   clickhouse-data:
@@ -436,3 +576,5 @@ secrets:
     file: ./services/secrets/jwt-private.pem
   jwt_public_key:
     file: ./services/secrets/jwt-public.pem
+  mongo_keyfile:
+    file: ./infrastructure/mongo/secrets/keyfile
