@@ -1,13 +1,20 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from core.enums import ReviewVoteType
+from core.dto import LimitOffsetParams
+from core.enums import ReviewSortBy, ReviewVoteType, SortOrder
+from core.types import ReviewText
+
+
+class MovieReviewsParams(LimitOffsetParams):
+    sort_by: ReviewSortBy = ReviewSortBy.PUBLISHED_AT
+    sort_order: SortOrder = SortOrder.DESC
 
 
 class CreateMovieReviewRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=10_000)
+    text: ReviewText
 
 
 class ReviewVoteRequest(BaseModel):

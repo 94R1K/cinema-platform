@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from core.dto import TokenPair
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,3 +16,8 @@ class LoginResponse(TokenPair):
     """Ответ при успешной авторизации."""
 
     user: AuthenticatedUser
+
+
+class VerifySessionRequest(BaseModel):
+    user_id: UUID
+    session_id: UUID

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, PrivateAttr
+from pydantic import Field, PrivateAttr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     _jwt_public_key: str = PrivateAttr()
 
     project_name: str = "Metrics API"
+
+    # Auth Service
+    auth_service_url: str = Field(min_length=1)
+    auth_service_internal_api_key: SecretStr
+
     kafka_bootstrap_servers: str = Field(default="kafka:9092", min_length=1)
     redis_url: str = Field(default="redis://redis:6379/0", min_length=1)
 

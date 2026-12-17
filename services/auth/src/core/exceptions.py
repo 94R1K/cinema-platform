@@ -1,25 +1,67 @@
-class DomainError(Exception):
-    """Базовый класс для всех бизнес-ошибок. Не знает про HTTP."""
+from http import HTTPStatus
+from typing import ClassVar
 
-    def __init__(self, message: str) -> None:
+
+class ApplicationError(Exception):
+    """Базовое исключение приложения."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.INTERNAL_SERVER_ERROR
+    default_headers: ClassVar[dict[str, str]] = {}
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         self.message = message
+        self.headers = {
+            **type(self).default_headers,
+            **(headers or {}),
+        }
         super().__init__(message)
 
 
-class ConflictError(DomainError):
-    """Конфликт при создании, обновлении или удалении сущности"""
+class DomainError(ApplicationError):
+    """Базовое исключение бизнес-логики."""
 
-
-class NotFoundError(DomainError):
-    """Сущность не найдена"""
-
-
-class ForbiddenError(DomainError):
-    """Нет прав"""
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.BAD_REQUEST
 
 
 class AuthError(DomainError):
     """Базовое исключение аутентификации."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.UNAUTHORIZED
+
+
+class ForbiddenError(DomainError):
+    """Нет прав."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.FORBIDDEN
+
+
+class NotFoundError(DomainError):
+    """Сущность не найдена."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND
+
+
+class ConflictError(DomainError):
+    """Конфликт при создании, обновлении или удалении сущности."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.CONFLICT
+
+
+class InvalidAccessTokenError(AuthError):
+    """Недействительный или просроченный access-токен."""
+
+    default_headers: ClassVar[dict[str, str]] = {
+        "WWW-Authenticate": "Bearer",
+    }
+
+
+class InvalidRefreshTokenError(AuthError):
+    """Недействительный или просроченный refresh-токен."""
 
 
 class InvalidCredentialsError(AuthError):
@@ -30,24 +72,17 @@ class UserInactiveError(AuthError):
     """Пользователь деактивирован."""
 
 
-class InvalidAccessTokenError(AuthError):
-    """Недействительный или просроченный access-токен."""
-
-
-class InvalidRefreshTokenError(AuthError):
-    """Недействительный или просроченный токен обновления."""
-
-
 class RateLimitExceeded(DomainError):
     """Исключение при превышении лимита запросов."""
 
-    def __init__(self, retry_after: int) -> None:
-        """Инициализировать исключение с временем ожидания повторной попытки.
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.TOO_MANY_REQUESTS
 
-        Args:
-            retry_after: Количество секунд до снятия ограничения.
-        """
+    def __init__(self, retry_after: int) -> None:
+        """Инициализировать исключение с временем ожидания повторной попытки."""
+
         self.retry_after = max(1, retry_after)
+
         super().__init__(
             "Слишком много запросов. Повторите позже.",
+            headers={"Retry-After": str(self.retry_after)},
         )

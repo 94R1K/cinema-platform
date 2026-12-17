@@ -1,5 +1,6 @@
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from pymongo import AsyncMongoClient
@@ -8,11 +9,7 @@ from pymongo.errors import DuplicateKeyError
 
 from core.exceptions import NotFoundError
 from core.repositories import MovieRatingsRepositoryABC
-from models.mongo import (
-    MovieRatingDocument,
-    MovieRatingStatsDocument,
-    MovieReviewDocument,
-)
+from models.mongo import MovieRatingDocument, MovieRatingStatsDocument
 
 TransactionCallback = Callable[
     [AsyncClientSession],
@@ -46,7 +43,7 @@ class MovieRatingsRepository(MovieRatingsRepositoryABC):
         *,
         movie_id: UUID,
         session: AsyncClientSession | None = None,
-    ) -> dict | None:
+    ) -> dict[str, Any] | None:
         pipeline = [
             {
                 "$group": {
@@ -76,7 +73,7 @@ class MovieRatingsRepository(MovieRatingsRepositoryABC):
         ]
 
         result = (
-            await MovieRatingDocument.find(
+            await MovieRatingDocument.find_many(
                 MovieRatingDocument.movie_id == movie_id,
             )
             .aggregate(
@@ -178,16 +175,6 @@ class MovieRatingsRepository(MovieRatingsRepositoryABC):
         now = datetime.now(UTC)
 
         async def transaction(session: AsyncClientSession) -> None:
-            # Ищем рецензию текущего пользователя к этому фильму.
-            review = await MovieReviewDocument.find_one(
-                MovieReviewDocument.user_id == user_id,
-                MovieReviewDocument.movie_id == movie_id,
-                session=session,
-            )
-
-            review_id = review.id if review is not None else None
-
-            # Ищем существующую оценку.
             existing = await MovieRatingDocument.find_one(
                 MovieRatingDocument.user_id == user_id,
                 MovieRatingDocument.movie_id == movie_id,
@@ -198,7 +185,6 @@ class MovieRatingsRepository(MovieRatingsRepositoryABC):
                 await MovieRatingDocument(
                     user_id=user_id,
                     movie_id=movie_id,
-                    review_id=review_id,
                     rating=rating,
                     created=now,
                     modified=now,
@@ -212,15 +198,12 @@ class MovieRatingsRepository(MovieRatingsRepositoryABC):
             else:
                 old_rating = existing.rating
 
-                # Даже если оценка не изменилась, актуализируем связь
-                # с рецензией, если она появилась или была удалена.
-                if old_rating == rating and existing.review_id == review_id:
+                if old_rating == rating:
                     return
 
                 await existing.set(
                     {
                         MovieRatingDocument.rating: rating,
-                        MovieRatingDocument.review_id: review_id,
                         MovieRatingDocument.modified: now,
                     },
                     session=session,

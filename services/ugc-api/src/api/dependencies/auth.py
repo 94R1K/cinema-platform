@@ -1,52 +1,39 @@
 from typing import Annotated
 
 from fastapi import Depends
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import jwt
-from jose.exceptions import JWTError
-from pydantic import ValidationError
 
-from core.config import settings
+from api.dependencies.request_id import RequestIdDependency
+from clients import AuthClientDependency
 from core.exceptions import AuthError
 from schemas import AccessTokenClaims
 
-
-def decode_token(token: str) -> AccessTokenClaims | None:
-    try:
-        payload = jwt.decode(
-            token,
-            settings.jwt_public_key,
-            algorithms=[settings.jwt_algorithm],
-        )
-        return AccessTokenClaims.model_validate(payload)
-    except (JWTError, ValidationError):
-        return None
-
-
-bearer_scheme = HTTPBearer()
+from .security import AccessTokenClaimsDependency
 
 
 class JWTBearer:
-    """Dependency для извлечения и декодирования JWT."""
+    """Dependency для проверки активности пользовательской сессии."""
 
     async def __call__(
         self,
-        credentials: Annotated[
-            HTTPAuthorizationCredentials | None,
-            Depends(bearer_scheme),
-        ],
+        decoded_token: AccessTokenClaimsDependency,
+        auth_client: AuthClientDependency,
+        request_id: RequestIdDependency,
     ) -> AccessTokenClaims:
-        if credentials is None:
-            raise AuthError("Авторизация не выполнена.")
+        is_active = await auth_client.verify_session(
+            user_id=decoded_token.user_id,
+            session_id=decoded_token.session_id,
+            request_id=request_id,
+        )
 
-        decoded_token = decode_token(credentials.credentials)
-
-        if decoded_token is None:
-            raise AuthError("Недопустимый или просроченный токен.")
+        if not is_active:
+            raise AuthError("Сессия завершена.")
 
         return decoded_token
 
 
 security_jwt = JWTBearer()
 
-UserDependency = Annotated[AccessTokenClaims, Depends(security_jwt)]
+UserDependency = Annotated[
+    AccessTokenClaims,
+    Depends(security_jwt),
+]

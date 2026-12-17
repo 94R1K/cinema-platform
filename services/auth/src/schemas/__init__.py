@@ -1,4 +1,4 @@
-from .auth import LoginResponse, TokenRefreshRequest
+from .auth import LoginResponse, TokenRefreshRequest, VerifySessionRequest
 from .login_history import LoginHistoryRead
 from .permissions import PermissionRead
 from .roles import RoleCreate, RolePermissionsAssign, RoleRead, RoleUpdate
@@ -29,4 +29,5 @@ __all__ = (
     "UserLogin",
     "UserRead",
     "UserUpdate",
+    "VerifySessionRequest",
 )

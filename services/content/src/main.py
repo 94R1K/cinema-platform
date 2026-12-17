@@ -3,6 +3,8 @@ import os
 from contextlib import asynccontextmanager
 
 import sentry_sdk
+from api.exception_handlers import register_exception_handlers
+from api.middlewares import register_middlewares
 from api.routers import (
     film_router,
     genre_router,
@@ -10,10 +12,12 @@ from api.routers import (
     person_router,
 )
 from cache_storage import RedisStorage
+from clients import AuthClient
 from core.config import settings
 from core.logger import LOGGING
 from elasticsearch import AsyncElasticsearch
 from fastapi import FastAPI
+from httpx import AsyncClient, Timeout
 from redis.asyncio import Redis
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
@@ -35,9 +39,7 @@ if sentry_dsn:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     es = AsyncElasticsearch(
-        hosts=[
-            settings.elasticsearch_url,
-        ]
+        hosts=[settings.elasticsearch_url],
     )
 
     redis = Redis(
@@ -47,11 +49,22 @@ async def lifespan(app: FastAPI):
         decode_responses=True,
     )
 
-    app.state.elasticsearch = es
-    app.state.cache_storage = RedisStorage(redis)
-
     try:
-        yield
+        async with AsyncClient(
+            timeout=Timeout(
+                timeout=3.0,
+                connect=2.0,
+            ),
+        ) as auth_http_client:
+            app.state.elasticsearch = es
+            app.state.cache_storage = RedisStorage(redis)
+            app.state.auth_client = AuthClient(
+                base_url=settings.auth_service_url,
+                client=auth_http_client,
+                api_key=settings.auth_service_internal_api_key.get_secret_value(),
+            )
+
+            yield
     finally:
         await es.close()
         await redis.aclose()
@@ -69,13 +82,15 @@ app = FastAPI(
         API для клиентов онлайн-кинотеатра. Предоставляет возможность поиска
         фильмов, жанров, сценаристов, режисеров, актеров и др. персонала
     """,
-    root_path="/content",
     openapi_tags=tags_metadata,
     version="1.0.0",
     docs_url="/api/openapi",
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
+
+register_middlewares(app)
+register_exception_handlers(app)
 
 app.include_router(film_router)
 app.include_router(person_router)

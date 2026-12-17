@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from api.dependencies import get_genre_service
 
@@ -52,13 +52,9 @@ async def genre_by_uuid(
     genre_uuid: UUID,
     service: Annotated[GenreServiceABC, Depends(get_genre_service)],
 ):
-    if genre := await service.get_genre_by_uuid(genre_uuid):
-        return GenreModel(
-            uuid=genre.uuid,
-            name=genre.name,
-        )
+    genre = await service.get_genre_by_uuid(genre_uuid)
 
-    raise HTTPException(
-        status_code=404,
-        detail="Genre not found",
+    return GenreModel(
+        uuid=genre.uuid,
+        name=genre.name,
     )

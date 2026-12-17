@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import Any
 from uuid import UUID
 
 from pymongo import AsyncMongoClient
@@ -10,17 +10,11 @@ from pymongo.errors import DuplicateKeyError
 from core.enums import ReviewSortBy, ReviewVoteType, SortOrder
 from core.exceptions import ConflictError, NotFoundError
 from core.repositories import MovieReviewsRepositoryABC
-from models.mongo import (
-    MovieRatingDocument,
-    MovieReviewDocument,
-    MovieReviewVoteDocument,
-)
-
-T = TypeVar("T")
+from models.mongo import MovieReviewDocument, MovieReviewVoteDocument
 
 TransactionCallback = Callable[
     [AsyncClientSession],
-    Awaitable[T],
+    Awaitable[None],
 ]
 
 
@@ -34,19 +28,16 @@ class MovieReviewsRepository(MovieReviewsRepositoryABC):
 
     async def _run_transaction(
         self,
-        callback: TransactionCallback[T],
-    ) -> T:
-        # Повтор нужен, в частности, при гонке двух запросов,
-        # одновременно создающих голос с одинаковым уникальным ключом.
-        for attempt in range(2):
+        callback: TransactionCallback,
+    ) -> None:
+        for attempt in range(3):
             try:
                 async with self._mongo_client.start_session() as session:
-                    return await session.with_transaction(callback)
+                    await session.with_transaction(callback)
+                return
             except DuplicateKeyError:
-                if attempt == 1:
+                if attempt == 2:
                     raise
-
-        raise RuntimeError("Transaction could not be completed")
 
     async def create_movie_review(
         self,
@@ -54,46 +45,13 @@ class MovieReviewsRepository(MovieReviewsRepositoryABC):
         user_id: UUID,
         movie_id: UUID,
         text: str,
-    ) -> tuple[MovieReviewDocument, int | None]:
-        now = datetime.now(UTC)
-
-        async def transaction(
-            session: AsyncClientSession,
-        ) -> tuple[MovieReviewDocument, int | None]:
-            review = MovieReviewDocument(
+    ) -> MovieReviewDocument:
+        try:
+            return await MovieReviewDocument(
                 user_id=user_id,
                 movie_id=movie_id,
                 text=text,
-                published_at=now,
-                modified=now,
-            )
-            await review.insert(session=session)
-
-            # Если пользователь уже оценил фильм,
-            # связываем оценку с созданной рецензией.
-            rating = await MovieRatingDocument.find_one(
-                MovieRatingDocument.user_id == user_id,
-                MovieRatingDocument.movie_id == movie_id,
-                session=session,
-            )
-
-            rating_value = None
-
-            if rating is not None:
-                rating_value = rating.rating
-
-                await rating.set(
-                    {
-                        MovieRatingDocument.review_id: review.id,
-                        MovieRatingDocument.modified: now,
-                    },
-                    session=session,
-                )
-
-            return review, rating_value
-
-        try:
-            return await self._run_transaction(transaction)
+            ).insert()
         except DuplicateKeyError as exc:
             raise ConflictError("У вас уже есть рецензия на этот фильм") from exc
 
@@ -106,7 +64,7 @@ class MovieReviewsRepository(MovieReviewsRepositoryABC):
         limit: int,
         offset: int,
     ) -> tuple[list[dict[str, Any]], int]:
-        total = await MovieReviewDocument.find(
+        total = await MovieReviewDocument.find_many(
             MovieReviewDocument.movie_id == movie_id,
         ).count()
 
@@ -120,26 +78,64 @@ class MovieReviewsRepository(MovieReviewsRepositoryABC):
         sort_field = sort_fields[sort_by]
         direction = 1 if sort_order == SortOrder.ASC else -1
 
-        sort_spec = {sort_field: direction}
+        sort_spec: dict[str, int] = {
+            sort_field: direction,
+        }
 
-        # При одинаковом значении основного поля
-        # сначала показываем более новые рецензии.
         if sort_field != "published_at":
             sort_spec["published_at"] = -1
 
+        # Дополнительная сортировка для стабильного порядка.
         sort_spec["_id"] = 1
 
-        pipeline = [
-            {
-                "$match": {
-                    "movie_id": movie_id,
-                }
-            },
+        match_stage: dict[str, Any] = {
+            "$match": {
+                "movie_id": movie_id,
+            }
+        }
+
+        pagination_stages: list[dict[str, Any]] = [
+            {"$sort": sort_spec},
+            {"$skip": offset},
+            {"$limit": limit},
+        ]
+
+        lookup_stages: list[dict[str, Any]] = [
             {
                 "$lookup": {
                     "from": "movie_ratings",
-                    "localField": "_id",
-                    "foreignField": "review_id",
+                    "let": {
+                        "review_user_id": "$user_id",
+                        "review_movie_id": "$movie_id",
+                    },
+                    "pipeline": [
+                        {
+                            "$match": {
+                                "$expr": {
+                                    "$and": [
+                                        {
+                                            "$eq": [
+                                                "$user_id",
+                                                "$$review_user_id",
+                                            ]
+                                        },
+                                        {
+                                            "$eq": [
+                                                "$movie_id",
+                                                "$$review_movie_id",
+                                            ]
+                                        },
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "$project": {
+                                "_id": 0,
+                                "rating": 1,
+                            }
+                        },
+                    ],
                     "as": "rating_document",
                 }
             },
@@ -151,32 +147,47 @@ class MovieReviewsRepository(MovieReviewsRepositoryABC):
             },
             {
                 "$set": {
-                    "rating": "$rating_document.rating",
-                }
-            },
-            {
-                "$sort": sort_spec,
-            },
-            {
-                "$skip": offset,
-            },
-            {
-                "$limit": limit,
-            },
-            {
-                "$project": {
-                    "_id": 0,
-                    "id": "$_id",
-                    "movie_id": 1,
-                    "author_id": "$user_id",
-                    "text": 1,
-                    "published_at": 1,
-                    "likes_count": 1,
-                    "dislikes_count": 1,
-                    "rating": 1,
+                    "rating": {
+                        "$ifNull": [
+                            "$rating_document.rating",
+                            None,
+                        ]
+                    }
                 }
             },
         ]
+
+        project_stage: dict[str, Any] = {
+            "$project": {
+                "_id": 0,
+                "id": "$_id",
+                "movie_id": 1,
+                "author_id": "$user_id",
+                "text": 1,
+                "published_at": 1,
+                "likes_count": 1,
+                "dislikes_count": 1,
+                "rating": 1,
+            }
+        }
+
+        pipeline: list[dict[str, Any]] = [
+            match_stage,
+        ]
+
+        if sort_by == ReviewSortBy.RATING:
+            # Для сортировки по оценке сначала необходимо
+            # присоединить оценки всех рецензий.
+            pipeline.extend(lookup_stages)
+            pipeline.extend(pagination_stages)
+
+        else:
+            # Для остальных сортировок сначала выбираем страницу,
+            # а затем присоединяем оценки только к выбранным рецензиям.
+            pipeline.extend(pagination_stages)
+            pipeline.extend(lookup_stages)
+
+        pipeline.append(project_stage)
 
         items = await MovieReviewDocument.aggregate(
             pipeline,
@@ -286,12 +297,16 @@ class MovieReviewsRepository(MovieReviewsRepositoryABC):
             likes_delta = int(existing_vote.vote == ReviewVoteType.LIKE)
             dislikes_delta = int(existing_vote.vote == ReviewVoteType.DISLIKE)
 
+            new_likes_count = review.likes_count - likes_delta
+            new_dislikes_count = review.dislikes_count - dislikes_delta
+
+            if new_likes_count < 0 or new_dislikes_count < 0:
+                raise RuntimeError(f"Inconsistent vote counters for review {review_id}")
+
             await review.set(
                 {
-                    MovieReviewDocument.likes_count: (review.likes_count - likes_delta),
-                    MovieReviewDocument.dislikes_count: (
-                        review.dislikes_count - dislikes_delta
-                    ),
+                    MovieReviewDocument.likes_count: new_likes_count,
+                    MovieReviewDocument.dislikes_count: new_dislikes_count,
                 },
                 session=session,
             )

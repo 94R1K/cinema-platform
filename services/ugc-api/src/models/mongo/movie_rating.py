@@ -10,7 +10,6 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 class MovieRatingDocument(Document):
     user_id: UUID
     movie_id: UUID
-    review_id: UUID | None = None
     rating: int = Field(strict=True, ge=0, le=10)
 
     created: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -31,11 +30,6 @@ class MovieRatingDocument(Document):
             IndexModel(
                 [("movie_id", ASCENDING), ("rating", DESCENDING)],
                 name="idx_movie_rating",
-            ),
-            IndexModel(
-                [("review_id", ASCENDING)],
-                sparse=True,
-                name="idx_review",
             ),
         ]
 

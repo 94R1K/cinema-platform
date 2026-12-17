@@ -18,7 +18,7 @@ class MovieReviewsServiceABC(ABC):
         user_id: UUID,
         movie_id: UUID,
         text: str,
-    ) -> tuple[MovieReviewDocument, int | None]:
+    ) -> MovieReviewDocument:
         """Создать рецензию."""
 
     @abstractmethod

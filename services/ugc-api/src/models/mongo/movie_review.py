@@ -7,6 +7,7 @@ from pydantic import Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
 
 from core.enums import ReviewVoteType
+from core.types import ReviewText
 
 
 class MovieReviewDocument(Document):
@@ -15,7 +16,7 @@ class MovieReviewDocument(Document):
     user_id: UUID
     movie_id: UUID
 
-    text: str = Field(min_length=1, max_length=10_000)
+    text: ReviewText
 
     published_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     modified: datetime = Field(default_factory=lambda: datetime.now(UTC))

@@ -92,7 +92,6 @@ def create_fastapi_app() -> FastAPI:
             и проверки их действительности.
             """
         ).strip(),
-        root_path="/auth",
         openapi_tags=tags_metadata,
         version="1.0.0",
         docs_url="/api/openapi",
