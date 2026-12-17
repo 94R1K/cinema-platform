@@ -1,9 +1,8 @@
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from api.exception_handlers import RateLimitExceeded
 from core.dto.rate_limit import RateLimitRule
-from core.exceptions import ForbiddenError
+from core.exceptions import ForbiddenError, RateLimitExceeded
 from core.security import (
     RateLimiterDependency,
     RateLimitKey,

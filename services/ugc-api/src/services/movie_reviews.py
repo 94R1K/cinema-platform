@@ -1,6 +1,7 @@
 from typing import Any
 from uuid import UUID
 
+from clients import ContentClient
 from core.enums import ReviewSortBy, ReviewVoteType, SortOrder
 from core.repositories import MovieReviewsRepositoryABC
 from core.services import MovieReviewsServiceABC
@@ -12,8 +13,10 @@ class MovieReviewsService(MovieReviewsServiceABC):
         self,
         *,
         repository: MovieReviewsRepositoryABC,
+        content_client: ContentClient,
     ) -> None:
         self._repository = repository
+        self._content_client = content_client
 
     async def create_movie_review(
         self,
@@ -21,7 +24,9 @@ class MovieReviewsService(MovieReviewsServiceABC):
         user_id: UUID,
         movie_id: UUID,
         text: str,
-    ) -> tuple[MovieReviewDocument, int | None]:
+    ) -> MovieReviewDocument:
+        await self._content_client.ensure_movie_exists(movie_id)
+
         return await self._repository.create_movie_review(
             user_id=user_id,
             movie_id=movie_id,

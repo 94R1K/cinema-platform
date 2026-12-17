@@ -9,11 +9,15 @@ from aiokafka import AIOKafkaProducer
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from httpx import AsyncClient, Timeout
 from redis.asyncio import Redis
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
 
+from api.exception_handlers import register_exception_handlers
+from api.middlewares import register_middlewares
 from api.routers.metrics import router
+from clients import AuthClient
 from core.config import settings
 from core.publications import PublicationConflict, PublicationUnavailable
 from core.publisher import PublishError
@@ -36,20 +40,37 @@ if sentry_dsn:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Открыть Kafka producer и общее хранилище публикаций."""
+
     producer = AIOKafkaProducer(
         bootstrap_servers=settings.kafka_bootstrap_servers,
         enable_idempotence=True,
         request_timeout_ms=10000,
     )
+
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     producer_started = False
+
     try:
         await redis.ping()
         await producer.start()
         producer_started = True
+
         app.state.publisher = KafkaEventPublisher(producer)
         app.state.publications = RedisPublicationStore(redis)
-        yield
+
+        async with AsyncClient(
+            timeout=Timeout(
+                timeout=3.0,
+                connect=2.0,
+            ),
+        ) as auth_http_client:
+            app.state.auth_client = AuthClient(
+                base_url=settings.auth_service_url,
+                client=auth_http_client,
+                api_key=settings.auth_service_internal_api_key.get_secret_value(),
+            )
+
+            yield
     finally:
         try:
             if producer_started:
@@ -108,5 +129,8 @@ async def handle_publication_unavailable(
         status_code=503, content={"detail": "Статус доставки события неизвестен"}
     )
 
+
+register_middlewares(app)
+register_exception_handlers(app)
 
 app.include_router(router)

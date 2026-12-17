@@ -23,6 +23,8 @@ class BookmarksRepositoryABC(ABC):
         self,
         *,
         user_id: UUID,
+        limit: int,
+        offset: int,
     ) -> list[MovieBookmarkDocument]:
         """Получить все закладки пользователя."""
 

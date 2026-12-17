@@ -16,6 +16,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    internal_api_key: SecretStr
+
     jwt_algorithm: Literal["RS256"] = "RS256"
     jwt_private_key_path: Path
     jwt_public_key_path: Path

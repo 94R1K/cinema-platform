@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, status
 
 from api.dependencies import UserDependency
+from core.dto import LimitOffsetParamsDependency
 from schemas import BookmarkResponse, CreateBookmarkRequest
 from services import BookmarksServiceDependency
 
@@ -36,10 +37,14 @@ async def add_bookmark(
 async def get_user_bookmarks(
     service: BookmarksServiceDependency,
     user: UserDependency,
+    pagination: LimitOffsetParamsDependency,
 ) -> list[BookmarkResponse]:
     bookmarks = await service.get_user_bookmarks(
         user_id=user.user_id,
+        limit=pagination.limit,
+        offset=pagination.offset,
     )
+
     return [BookmarkResponse.model_validate(bookmark) for bookmark in bookmarks]
 
 

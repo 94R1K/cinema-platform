@@ -26,12 +26,16 @@ class BookmarksRepository(BookmarksRepositoryABC):
         self,
         *,
         user_id: UUID,
+        limit: int,
+        offset: int,
     ) -> list[MovieBookmarkDocument]:
         return (
-            await MovieBookmarkDocument.find(
+            await MovieBookmarkDocument.find_many(
                 MovieBookmarkDocument.user_id == user_id,
+                skip=offset,
+                limit=limit,
             )
-            .sort("-created")
+            .sort("-created", "_id")
             .to_list()
         )
 

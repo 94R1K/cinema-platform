@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from clients import ContentClient
 from core.repositories import MovieRatingsRepositoryABC
 from core.services import MovieRatingsServiceABC
 from models.mongo import MovieRatingStatsDocument
@@ -10,8 +11,10 @@ class MovieRatingsService(MovieRatingsServiceABC):
         self,
         *,
         repository: MovieRatingsRepositoryABC,
+        content_client: ContentClient,
     ) -> None:
         self._repository = repository
+        self._content_client = content_client
 
     async def set_movie_rating(
         self,
@@ -20,6 +23,8 @@ class MovieRatingsService(MovieRatingsServiceABC):
         movie_id: UUID,
         rating: int,
     ) -> None:
+        await self._content_client.ensure_movie_exists(movie_id)
+
         await self._repository.set_movie_rating(
             user_id=user_id,
             movie_id=movie_id,

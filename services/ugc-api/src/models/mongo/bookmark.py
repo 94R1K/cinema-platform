@@ -23,7 +23,11 @@ class MovieBookmarkDocument(Document):
                 name="uq_user_movie_bookmark",
             ),
             IndexModel(
-                [("user_id", ASCENDING), ("created", DESCENDING)],
-                name="idx_user_created",
+                [
+                    ("user_id", ASCENDING),
+                    ("created", DESCENDING),
+                    ("_id", ASCENDING),
+                ],
+                name="idx_user_created_id",
             ),
         ]

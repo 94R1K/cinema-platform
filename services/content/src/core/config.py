@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     # Название проекта
     project_name: str = Field(min_length=1)
 
+    # Auth Service
+    auth_service_url: str = Field(min_length=1)
+    auth_service_internal_api_key: SecretStr
+
     jwt_algorithm: Literal["RS256"] = "RS256"
     jwt_public_key_path: Path
     _jwt_public_key: str = PrivateAttr()

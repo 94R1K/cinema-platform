@@ -8,14 +8,26 @@ from api.dependencies import (
     UserAgentDependency,
     require_endpoint_ip_rate_limit,
     require_endpoint_user_rate_limit,
+    require_internal_api_key,
     require_login_and_ip_rate_limit,
     require_login_rate_limit,
 )
 from core.dto import TokenPair
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import JSONResponse
-from schemas import LoginResponse, TokenRefreshRequest, UserCreate, UserInDB, UserLogin
-from services import AuthServiceDependency, OAuthServiceDependency
+from schemas import (
+    LoginResponse,
+    TokenRefreshRequest,
+    UserCreate,
+    UserInDB,
+    UserLogin,
+    VerifySessionRequest,
+)
+from services import (
+    AuthServiceDependency,
+    OAuthServiceDependency,
+    TokenServiceDependency,
+)
 
 from .rate_limits import (
     LOGIN_IP_LIMIT,
@@ -152,6 +164,33 @@ async def refresh_tokens(
     auth_service: AuthServiceDependency,
 ) -> TokenPair:
     return await auth_service.refresh_tokens(refresh_token=token_data.refresh_token)
+
+
+@auth_router.post(
+    "/session-verify",
+    summary="Проверка активности пользовательской сессии",
+    description=(
+        "Проверяет, существует ли активная сессия пользователя в Redis. "
+        "Используется внутренними сервисами."
+    ),
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_internal_api_key)],
+    include_in_schema=False,
+)
+async def verify_session(
+    payload: VerifySessionRequest,
+    token_service: TokenServiceDependency,
+) -> None:
+    is_active = await token_service.is_session_active(
+        user_id=str(payload.user_id),
+        session_id=str(payload.session_id),
+    )
+
+    if not is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Сессия завершена.",
+        )
 
 
 @auth_router.post(

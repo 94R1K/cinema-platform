@@ -1,17 +1,48 @@
-class DomainError(Exception):
-    """Базовый класс для всех бизнес-ошибок. Не знает про HTTP."""
+from http import HTTPStatus
+from typing import ClassVar
 
-    def __init__(self, message: str) -> None:
-        self.message = message
-        super().__init__(message)
+
+class ApplicationError(Exception):
+    """Базовое исключение приложения."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.INTERNAL_SERVER_ERROR
+    headers: ClassVar[dict[str, str]] = {}
+
+
+class DomainError(ApplicationError):
+    """Базовое исключение бизнес-логики."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.BAD_REQUEST
 
 
 class AuthError(DomainError):
     """Базовое исключение аутентификации."""
 
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.UNAUTHORIZED
+
+
+class ForbiddenError(DomainError):
+    """Нет прав."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.FORBIDDEN
+
+
+class NotFoundError(DomainError):
+    """Сущность не найдена."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND
+
+
+class ConflictError(DomainError):
+    """Конфликт при создании, обновлении или удалении сущности."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.CONFLICT
+
 
 class InvalidAccessTokenError(AuthError):
     """Недействительный или просроченный access-токен."""
+
+    headers: ClassVar[dict[str, str]] = {"WWW-Authenticate": "Bearer"}
 
 
 class InvalidCredentialsError(AuthError):
@@ -22,13 +53,15 @@ class UserInactiveError(AuthError):
     """Пользователь деактивирован."""
 
 
-class ForbiddenError(DomainError):
-    """Нет прав"""
+class ServiceUnavailableError(ApplicationError):
+    """Внешний сервис недоступен."""
+
+    status_code: ClassVar[HTTPStatus] = HTTPStatus.SERVICE_UNAVAILABLE
 
 
-class NotFoundError(DomainError):
-    """Сущность не найдена"""
+class AuthServiceUnavailableError(ServiceUnavailableError):
+    """Auth Service недоступен."""
 
 
-class ConflictError(DomainError):
-    """Конфликт при создании, обновлении или удалении сущности"""
+class ContentServiceUnavailableError(ServiceUnavailableError):
+    """Content Service недоступен."""

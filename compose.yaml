@@ -98,6 +98,7 @@ services:
   auth:
     build:
       context: ./services/auth
+      target: production
     expose:
       - "8000"
     labels:
@@ -160,6 +161,8 @@ services:
     depends_on:
       mongos:
         condition: service_healthy
+      mongodb-sharding-init:
+        condition: service_completed_successfully
     logging: *app-logging
     restart: unless-stopped
 
@@ -435,7 +438,6 @@ services:
 
   mongodb-config-init:
     image: mongo:9.0.9
-    container_name: mongodb-config-init
     depends_on:
       mongodb-config:
         condition: service_healthy
@@ -495,7 +497,6 @@ services:
 
   mongodb-sharding-init:
     image: mongo:9.0.9
-    container_name: mongodb-sharding-init
     depends_on:
       mongos:
         condition: service_healthy
