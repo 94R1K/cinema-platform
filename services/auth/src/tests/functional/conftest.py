@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 import pytest_asyncio
 from asyncpg import Pool, create_pool
 from core.security.passwords import hash_password
-from httpx import AsyncClient
+from httpx import AsyncClient, Request
 from redis.asyncio import Redis
 
 from tests.core.config import settings
@@ -57,7 +57,10 @@ async def redis_client():
     loop_scope="session",
 )
 async def client_session():
-    async with AsyncClient() as session:
+    async def set_request_id(request: Request) -> None:
+        request.headers.setdefault("X-Request-Id", str(uuid4()))
+
+    async with AsyncClient(event_hooks={"request": [set_request_id]}) as session:
         yield session
 
 

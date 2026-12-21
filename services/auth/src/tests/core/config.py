@@ -33,6 +33,7 @@ class Settings(BaseSettings):
 
     # API
     service_url: str
+    internal_api_key: SecretStr = Field(min_length=1)
 
     @property
     def redis_url(self) -> str:
