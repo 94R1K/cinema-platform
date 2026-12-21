@@ -18,9 +18,18 @@ DATABASES = {
         "HOST": os.environ["CONTENT_POSTGRES_HOST"],
         "PORT": os.getenv("CONTENT_POSTGRES_PORT", "5432"),
     },
+    "notifications": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ["NOTIFICATIONS_POSTGRES_DB"],
+        "USER": os.environ["NOTIFICATIONS_POSTGRES_USER"],
+        "PASSWORD": os.environ["NOTIFICATIONS_POSTGRES_PASSWORD"],
+        "HOST": os.environ["NOTIFICATIONS_POSTGRES_HOST"],
+        "PORT": os.getenv("NOTIFICATIONS_POSTGRES_PORT", "5432"),
+        "OPTIONS": {"options": "-c search_path=notifications"},
+    },
 }
 
 
 DATABASE_ROUTERS = [
-    "movies.db_router.ContentDatabaseRouter",
+    "config.db_router.ServiceDatabaseRouter",
 ]

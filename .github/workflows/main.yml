@@ -55,6 +55,7 @@ jobs:
           cp services/etl/.env.example services/etl/.env
           cp services/metricks-api/.env.example services/metricks-api/.env
           cp services/metrics-etl/.env.example services/metrics-etl/.env
+          cp services/notification-worker/.env.example services/notification-worker/.env
 
           if [ -f services/ugc-api/.env.example ]; then
             cp services/ugc-api/.env.example services/ugc-api/.env
@@ -71,6 +72,7 @@ jobs:
           poetry install --directory services/etl
           poetry install --directory services/metricks-api
           poetry install --directory services/metrics-etl
+          poetry install --directory services/notification-worker
 
       - name: Set up Python 3.13 for ugc-api
         uses: actions/setup-python@v5
