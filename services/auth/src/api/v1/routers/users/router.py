@@ -1,12 +1,14 @@
 from typing import Annotated
+from uuid import UUID
 
 from api.dependencies import (
     CurrentUserDependency,
     require_endpoint_user_rate_limit,
+    require_internal_api_key,
 )
 from core.dto import LimitOffsetParams
 from fastapi import APIRouter, Depends, Query
-from schemas import LoginHistoryRead, UserRead, UserUpdate
+from schemas import LoginHistoryRead, UserProfile, UserRead, UserUpdate
 from services import UserServiceDependency
 
 from .rate_limits import (
@@ -16,6 +18,18 @@ from .rate_limits import (
 
 
 users_router = APIRouter(prefix="/api/v1/users", tags=["users"])
+internal_users_router = APIRouter(
+    prefix="/internal/v1/users",
+    dependencies=[Depends(require_internal_api_key)],
+    include_in_schema=False,
+)
+
+
+@internal_users_router.get("/{user_id}/profile", response_model=UserProfile)
+async def get_profile(user_id: UUID, service: UserServiceDependency) -> UserProfile:
+    """Вернуть доступные внутренним сервисам поля профиля активного пользователя."""
+    user = await service.get_user_by_id(user_id=user_id)
+    return UserProfile.model_validate(user)
 
 
 @users_router.get(

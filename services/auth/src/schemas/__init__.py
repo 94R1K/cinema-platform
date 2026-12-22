@@ -8,6 +8,7 @@ from .users import (
     UserCreate,
     UserInDB,
     UserLogin,
+    UserProfile,
     UserRead,
     UserUpdate,
 )
@@ -27,6 +28,7 @@ __all__ = (
     "UserCreate",
     "UserInDB",
     "UserLogin",
+    "UserProfile",
     "UserRead",
     "UserUpdate",
     "VerifySessionRequest",
