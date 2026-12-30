@@ -1,0 +1,117 @@
+[project]
+name = "content"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi (>=0.168.4,<0.169.0)",
+    "uvicorn (>=0.58.0,<0.59.0)",
+    "alembic (>=1.20.1,<2.0.0)",
+    "sqlalchemy[asyncio] (>=2.1.10,<3.0.0)",
+    "asyncpg (>=0.32.0,<0.33.0)",
+    "pydantic (>=2.14.4,<3.0.0)",
+    "pydantic-settings (>=2.16.4,<3.0.0)",
+    "sentry-sdk (==1.45.0)",
+    "python-jose[cryptography] (>=3.5.0,<4.0.0)",
+    "nanoid (>=2.0.0,<3.0.0)",
+    "httpx (>=0.29.0,<0.30.0)",
+    "mypy (>=2.5.0,<3.0.0)",
+    "ruff (>=0.17.8,<0.18.0)",
+    "pytest (>=9.2.0,<10.0.0)",
+    "pytest-asyncio (>=1.5.0,<2.0.0)",
+    "asgi-lifespan (>=2.1.0,<3.0.0)"
+]
+
+
+[tool.poetry]
+package-mode = false
+
+# ========================= RUFF =========================
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+src = ["source"]
+
+# Исключаем генерируемые файлы и директории
+extend-exclude = [
+    "env",
+    ".git",          # Директория Git
+    "__pycache__",   # Кэшированные файлы Python
+    "venv",          # Виртуальное окружение
+    ".venv",         # Альтернативное название виртуального окружения
+    "env",           # Другой вариант виртуального окружения
+    "*.pyc",         # Скомпилированные файлы Python
+    "src/migrations/versions/*",
+]
+
+
+# ========================= LINT =========================
+[tool.ruff.lint]
+select = [
+    "A",       # flake8-builtins: переопределение встроенных имен
+    "B",       # flake8-bugbear: потенциальные ошибки
+    "C4",      # flake8-comprehensions: неоптимальные comprehensions
+    "C90",     # McCabe: цикломатическая сложность
+    "E",       # pycodestyle: ошибки стиля
+    "W",       # pycodestyle: предупреждения
+    "F",       # Pyflakes: ошибки и неиспользуемый код
+    "I",       # isort: сортировка импортов
+    "S",       # flake8-bandit: безопасность
+    "T10",     # flake8-debugger: отладочные вызовы
+    "T20",     # flake8-print: print()
+    "UP",      # pyupgrade: современный синтаксис Python
+    "ARG",     # flake8-unused-arguments: неиспользуемые аргументы
+    "RUF",     # Ruff-specific: дополнительные проверки Ruff
+    "SIM",     # flake8-simplify: упрощение кода
+    "PIE",     # flake8-pie: дополнительные проверки качества
+    "PTH",     # flake8-use-pathlib: использование pathlib
+    "RET",     # flake8-return: проверки return
+    "DTZ",     # flake8-datetimez: работа с datetime и timezone
+    "ASYNC",   # flake8-async: проверки асинхронного кода
+]
+
+# Исключения
+ignore = [
+    "RUF001",  # Неоднозначные символы в строках
+    "RUF002",  # Неоднозначные символы в docstring
+    "RUF003",  # Неоднозначные символы в комментариях
+]
+
+# Индивидуальные исключения
+[tool.ruff.lint.per-file-ignores]
+# assert разрешен в тестах
+"tests/**" = ["ASYNC109", "S105", "S106", "S107", "S101", "E501"]
+"src/services/token.py" = ["S106"]
+"src/core/dto/tokens.py" = ["S105"]
+"src/models/person.py" = ["RUF012"]
+"src/models/genre.py" = ["RUF012"]
+"src/migrations/env.py" = ["PTH100", "PTH118", "PTH120"]
+
+# ========================= ISORT =========================
+[tool.ruff.lint.isort]
+combine-as-imports = true
+lines-after-imports = 2
+
+# ========================= FORMAT =========================
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+exclude = [
+    "^env/",
+    "^\\.git/",
+    "^__pycache__/",
+    "^venv/",
+    "^\\.venv/",
+    "versions/",
+]
+
+[tool.pydantic-mypy]
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[[tool.mypy.overrides]]
+module = ["jose", "jose.*", "nanoid.*"]
+ignore_missing_imports = true

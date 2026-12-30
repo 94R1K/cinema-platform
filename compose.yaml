@@ -556,6 +556,29 @@ services:
       - metricks-api
     logging: *app-logging
     restart: unless-stopped
+  
+  short_link:
+    build:
+      context: ./services/short-link-api
+      target: production
+    expose:
+      - "8000"
+    labels:
+      cinema_logs: "true"
+    env_file:
+      - ./services/short-link-api/.env
+    environment:
+      WEB_CONCURRENCY: 2
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
+    secrets:
+      - jwt_private_key
+      - jwt_public_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *app-logging
+    restart: unless-stopped
 
 volumes:
   redis-data:
