@@ -8,6 +8,7 @@ typecheck:
 	cd services/metricks-api/src && poetry run mypy --show-traceback --explicit-package-bases .
 	cd services/metrics-etl/src && poetry run mypy --show-traceback --explicit-package-bases .
 	cd services/ugc-api/src && poetry run mypy --show-traceback --explicit-package-bases .
+	cd services/short-link-api/src && poetry run mypy --show-traceback --explicit-package-bases .
 
 lint:
 	cd services/admin-panel/src && poetry run ruff check . && poetry run ruff format --check .
@@ -17,5 +18,6 @@ lint:
 	cd services/metricks-api/src && poetry run ruff check . && poetry run ruff format --check .
 	cd services/metrics-etl/src && poetry run ruff check . && poetry run ruff format --check .
 	cd services/ugc-api/src && poetry run ruff check . && poetry run ruff format --check .
+	cd services/short-link-api/src && poetry run ruff check . && poetry run ruff format --check .
 
 check: lint typecheck
