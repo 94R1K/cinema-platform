@@ -1,0 +1,20 @@
+# Virtual environments
+venv/
+.venv/
+**/venv/
+
+# Python cache
+__pycache__/
+
+# Test and lint cache
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local configuration
+.env
+poetry.toml
+
+# Git
+.git/
