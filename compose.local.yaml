@@ -7,6 +7,29 @@ services:
     volumes:
       - ./services/content/src:/src
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    networks:
+      - rabbitmq-management
+    ports:
+      - "127.0.0.1:15672:15672"
+
+  notification-api:
+    build:
+      target: development
+    volumes:
+      - ./services/notification-api/src:/src
+    ports:
+      - "127.0.0.1:8003:8000"
+
+  notification-migrations:
+    volumes:
+      - ./services/notification-worker/src:/src
+
+  notification-worker:
+    volumes:
+      - ./services/notification-worker/src:/src
+
   admin-panel:
     build:
       target: development
@@ -72,3 +95,6 @@ services:
   sentry-api:
     ports:
       - "127.0.0.1:9000:9000"
+
+networks:
+  rabbitmq-management:

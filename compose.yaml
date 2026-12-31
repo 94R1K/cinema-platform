@@ -6,8 +6,20 @@ x-app-logging: &app-logging
     max-size: "10m"
     max-file: "3"
 
+x-notification-worker: &notification-worker
+  build:
+    context: ./services/notification-worker
+  image: cinema-platform-notification-worker
+  labels:
+    cinema_logs: "true"
+  env_file:
+    - ./services/notification-worker/.env
+  logging: *app-logging
+  restart: "no"
+
 services:
   content:
+    networks: [default, notifications]
     build:
       context: ./services/content
       target: production
@@ -53,7 +65,59 @@ services:
     logging: *app-logging
     restart: "no"
 
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: rabbitmq
+    networks: [notification-broker]
+    env_file:
+      - ./infrastructure/rabbitmq/.env
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *app-logging
+    restart: unless-stopped
+
+  notification-api:
+    build:
+      context: ./services/notification-api
+      target: production
+    networks: [notifications, notification-broker]
+    labels:
+      cinema_logs: "true"
+    env_file:
+      - ./infrastructure/rabbitmq/.env
+      - ./services/notification-api/.env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/notifications/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: *app-logging
+    restart: unless-stopped
+
+  notification-migrations:
+    <<: *notification-worker
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-worker:
+    networks: [default, notification-broker]
+    <<: *notification-worker
+    depends_on:
+      notification-migrations:
+        condition: service_completed_successfully
+
   admin-panel:
+    networks: [default, notifications]
     build:
       context: ./services/admin-panel
       target: production
@@ -72,6 +136,8 @@ services:
       content:
         condition: service_healthy
       content-seed:
+        condition: service_completed_successfully
+      notification-migrations:
         condition: service_completed_successfully
     logging: *app-logging
     restart: unless-stopped
@@ -96,6 +162,7 @@ services:
     restart: unless-stopped
   
   auth:
+    networks: [default, notifications]
     build:
       context: ./services/auth
       target: production
@@ -557,7 +624,13 @@ services:
     logging: *app-logging
     restart: unless-stopped
 
+networks:
+  notifications:
+  notification-broker:
+    internal: true
+
 volumes:
+  rabbitmq-data:
   redis-data:
   elasticsearch-data:
   elasticsearch-logs-data:
